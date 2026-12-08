@@ -1312,10 +1312,23 @@ function prepSpeech(txt,l){
   const cjk=l==="zh"||l==="ja",p=cjk?"。":". ";
   return s.replace(/\s*·\s*/g,cjk?"，":", ").replace(/\n+/g,p).replace(/●/g,"").replace(/\s{2,}/g," ").trim();
 }
+// preferred soft female voices (Apple names first, then common Android/Google/Microsoft ones)
+const FEMALE={
+ zh:["美佳","Mei-Jia","Meijia","Hanhan","HsiaoChen","HsiaoYu","Yating","國語（臺灣）","Taiwan","臺灣","台灣"],
+ en:["Samantha","Ava","Allison","Susan","Karen","Moira","Tessa","Serena","Kate","Fiona","Martha","Stephanie","Catherine","Zira","Hazel","Libby","Sonia","Jenny","Aria","Female"],
+ ja:["Kyoko","O-ren","Haruka","Ayumi","Nanami","Sayaka","Female"],
+ es:["Mónica","Monica","Paulina","Marisol","Angelica","Helena","Laura","Elvira","Dalia","Female"],
+ de:["Anna","Petra","Helena","Marlene","Hedda","Katja","Amala","Female"],
+ nl:["Claire","Ellen","Fenna","Colette","Female"]};
+const MALE=/(Daniel|Arthur|Fred|Alex|Aaron|Gordon|Rishi|Oliver|Thomas|Jorge|Juan|Diego|Carlos|Markus|Yannick|Martin|Xander|Otoya|Hattori|Ichiro|Keita|Yunjian|Li-mu|Sin-ji|Male)/i;
 function pickVoice(l){
   const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[],tag=SPK_LANG[l].toLowerCase(),pre=tag.slice(0,2);
   const n=v=>(v.lang||"").toLowerCase().replace("_","-");
-  return vs.find(v=>n(v)===tag)||(l==="zh"&&vs.find(v=>/zh-(hant|tw|hk)/.test(n(v))))||vs.find(v=>n(v).startsWith(pre))||null;
+  let pool=vs.filter(v=>n(v).startsWith(pre));
+  if(l==="zh"){const tw=pool.filter(v=>/zh-(tw|hant)/.test(n(v)));if(tw.length)pool=tw}
+  const q=v=>/(enhanced|premium|natural|進階|增強|高品質|高音質|neural)/i.test(v.name)?0:1;
+  for(const want of FEMALE[l]||[]){const hits=pool.filter(v=>v.name.includes(want)).sort((a,b)=>q(a)-q(b));if(hits.length)return hits[0]}
+  return pool.filter(v=>!MALE.test(v.name)).sort((a,b)=>q(a)-q(b)||(n(a)===tag?-1:1))[0]||pool[0]||null;
 }
 let spkBtn=null;
 function spkMsg(k){const el=$("spkMsg");if(!k){el.hidden=true;return}el.hidden=false;el.textContent=t(k)}
@@ -1330,7 +1343,7 @@ function speak(text,btn){ // must stay synchronous: iPhone only allows speech st
   const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
   setSpk(btn||null);
-  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v&&!IOS)u.voice=v;UTT.push(u);if(UTT.length>60)UTT.splice(0,30);u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
+  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=v?v.lang:SPK_LANG[l];if(v)u.voice=v;u.pitch=1.06;UTT.push(u);if(UTT.length>60)UTT.splice(0,30);u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
     if(i===parts.length-1){u.onend=()=>setSpk(null);u.onerror=()=>setSpk(null)}ss.speak(u)});
 }
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
