@@ -1,0 +1,5 @@
+# Taiwan Mountain Guide – English pronunciation fixes (say_instead)
+# One per line: original=what to say. Lines starting with # are comments.
+# These override the app's built-in fixes.
+Yushan=Yoo-shahn
+Xueshan=Shweh-shahn
