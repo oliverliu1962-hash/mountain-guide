@@ -45,7 +45,7 @@ header small{display:block;color:#b9cfc1;font-size:13px}
   <div><h1 data-i="app">Taiwan Mountain Guide</h1><small id="place"></small></div>
   <div class="hctl">
     <div class="seg" role="group" aria-label="Language">
-      <button data-lang="zh">中文</button><button data-lang="en">EN</button><button data-lang="ja">日本語</button>
+      <button data-lang="zh">中文</button><button data-lang="en">EN</button><button data-lang="ja">日本語</button><button data-lang="es">ES</button><button data-lang="de">DE</button><button data-lang="nl">NL</button>
     </div>
     <button id="locBtn" data-i="useLoc">Use my location</button>
   </div>
@@ -145,6 +145,7 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   </div>
   <p class="note" id="phint" style="margin:0 0 6px"></p>
   <div class="plist" id="peaks"></div>
+  <div id="osmBox" style="margin-top:8px"></div>
   <p class="note" id="psrc"></p>
 
   <h2 data-i="hOffline">Offline maps</h2>
@@ -362,11 +363,205 @@ zh:{spk:"朗讀",autoSpk:"自動朗讀新的警示",noVoice:"這支手機沒有�
 ja:{spk:"読み上げ",autoSpk:"新しい警報を自動で読み上げる",noVoice:"この端末には日本語の音声がありません。設定（アクセシビリティ → 読み上げコンテンツ／テキスト読み上げ）で追加してください。",noTTS:"このブラウザは読み上げに対応していません。"}};
 for(const L in SPKT)Object.assign(T[L],SPKT[L]);
 const LOC={en:"en-GB",zh:"zh-TW",ja:"ja-JP"};
+
+/* ================= Español · Deutsch · Nederlands ================= */
+const XL={
+es:{app:"Guía de montaña de Taiwán",useLoc:"Mi ubicación",locating:"Localizando…",waitGps:"Esperando el GPS…",
+ hAlerts:"Alertas de seguridad",hNow:"Aquí y ahora",hTrack:"Grabación de ruta",hCwa:"Avisos oficiales de la CWA",hRisk:"Riesgo de fauna (estimado)",hSky:"Cielo",hOffline:"Mapas sin conexión",hEmerg:"Emergencias",
+ leadLbl:"Avisarme antes de la puesta de sol:",hours:n=>n+" h",
+ alt:"Altitud",temp:"Temperatura",press:"Presión",o2:"Oxígeno",hum:"Humedad",prec:"Precipitación",wind:"Viento",wx:"Tiempo",
+ fromGps:"GPS del móvil",summit:"altura de la cumbre",terrain:"modelo del terreno",feels:n=>"sensación de "+n+" °C",seaLvl:"nivel del mar ≈ 1013 hPa",o2sub:"equivalente a nivel del mar (el aire siempre tiene 20,9 % de O₂)",
+ next6:n=>"probabilidad en 6 h de hasta "+n+" %",windSub:(d,deg,g)=>`${d} (${deg}°), rachas ${g}`,uvmax:n=>"UV máximo hoy "+n,
+ thunder:"Tormenta: aléjate ya de crestas y cumbres.",fog:"Niebla: alto riesgo de perder el sendero. Sigue tu ruta GPS y no os separéis.",
+ rain200:"Lluvia torrencial prevista (≥200 mm/día): grave peligro de deslizamientos y crecidas. Plantéate dar la vuelta.",rain80:"Lluvia fuerte prevista (≥80 mm/día): atención a desprendimientos, deslizamientos y arroyos crecidos.",
+ gust:n=>`Rachas fuertes (${n} km/h): peligroso en crestas expuestas.`,cold:n=>`Frío: sensación de ${n} °C. Riesgo de hipotermia si te mojas; abrígate más.`,thin:"Aire enrarecido: atención al mal de altura (dolor de cabeza, náuseas, mareo). Baja si empeora.",
+ noAlert:"No hay alertas meteorológicas en la previsión. Consulta abajo la CWA para tifones y terremotos.",
+ sunSoon:(d,tm)=>`Solo quedan ${d} de luz (puesta de sol ${tm}). Empieza a bajar ya.`,afterSun:"Ya se ha puesto el sol: usa el frontal, no salgas del sendero y avanza con cuidado.",dur:(h,m)=>h?`${h} h ${m} min`:`${m} min`,
+ sunrise:"Salida del sol",sunset:"Puesta de sol",moon:"Luna",today:"Hoy",dayLeft:"Luz restante",sunGone:"el sol ya se ha puesto",tomorrow:t=>"mañana "+t,offRidge:"planea estar fuera de las crestas",
+ lit:(p,a)=>`${p} % iluminada, edad ${a} d`,rainTot:r=>`lluvia total ${r} mm`,
+ moonN:["Luna nueva","Creciente","Cuarto creciente","Gibosa creciente","Luna llena","Gibosa menguante","Cuarto menguante","Menguante"],
+ wmo:{0:"Despejado",1:"Mayormente despejado",2:"Parcialmente nublado",3:"Cubierto",45:"Niebla",48:"Niebla helada",51:"Llovizna débil",53:"Llovizna",55:"Llovizna intensa",61:"Lluvia débil",63:"Lluvia",65:"Lluvia fuerte",71:"Nieve débil",73:"Nieve",75:"Nieve intensa",80:"Chubascos",81:"Chubascos fuertes",82:"Chubascos violentos",95:"Tormenta",96:"Tormenta con granizo",99:"Tormenta fuerte"},
+ dirs:["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"],
+ fetching:"Obteniendo datos en directo…",updated:t=>"Actualizado "+t,offline:t=>"SIN CONEXIÓN – datos guardados de las "+t,noData:e=>"Sin conexión y sin datos guardados todavía. ("+e+")",
+ gpsNone:"Este navegador no tiene acceso al GPS.",gpsErr:m=>"GPS no disponible: "+m+". Toca una cumbre o el mapa.",you:a=>`Estás aquí (±${a} m)`,selected:"Punto seleccionado",
+ hornet:"Avispones (Vespa)",snake:"Serpientes",lv:["Bajo","Moderado","Alto","Muy alto"],
+ hornetTip:"Temporada alta de agosto a octubre. Evita ropa negra u oscura y perfumes. Si te atacan, protégete la cabeza y aléjate corriendo más de 50 m; no des manotazos.",
+ snakeTip:"Más activas en meses cálidos por debajo de 2.000 m. Mira dónde pisas y usa un bastón. Si te muerden: calma, inmoviliza el miembro, llama al 119 y recuerda el aspecto de la serpiente.",
+ riskNote:"Taiwán no tiene una red de sensores en directo de avispones o serpientes. Estas cifras se estiman a partir de estación, temperatura, altitud, luz, lluvia y viento: un recordatorio para estar atento, no una garantía.",
+ top10:"Las 10 cumbres más altas",results:"Resultados",phTop:n=>`Mostrando las 10 más altas. Escribe un nombre para buscar entre las ${n} cumbres de más de 3.000 m.`,phMatch:(a,b)=>`${a} de ${b} cumbres coinciden`,onMap:n=>`· ${n} cumbres en el mapa`,
+ searchPh:"Buscar cumbres, p. ej. 玉山 o Jade",refresh:"Actualizar lista",csv:"Descargar CSV",noMatch:q=>`Ninguna cumbre coincide con “${q}”.`,
+ psSaved:d=>`Lista de cumbres de OpenStreetMap, guardada en este móvil el ${d}. Toca una cumbre o el mapa para ver las condiciones.`,psDl:"Descargando de OpenStreetMap la lista de cumbres de 3.000 m…",
+ psNew:"Lista de cumbres de colaboradores de OpenStreetMap (cumbres con nombre ≥3.000 m), actualizada hoy. Las alturas son las del mapa y pueden diferir algo de las mediciones oficiales.",
+ psFailS:"No se pudo actualizar; se usa la lista guardada.",psFailB:"No se pudo conectar con OpenStreetMap; se muestran las 8 cumbres integradas. Pulsa Actualizar lista cuando tengas cobertura.",psTap:"Toca una cumbre (o cualquier punto del mapa) para ver sus condiciones.",
+ cwaSetup:`Los avisos de tifón, lluvias intensas, viento fuerte y niebla, y los informes de terremotos, llegan directamente de la Administración Meteorológica Central de Taiwán. Consigue una clave gratuita en <a href="https://opendata.cwa.gov.tw/userLogin">opendata.cwa.gov.tw</a> (會員登入 → 取得授權碼) y pégala aquí. Solo se guarda en este móvil.`,
+ saveKey:"Guardar clave",noWarn:"No hay avisos meteorológicos ni de tifón de la CWA.",until:d=>" · hasta "+d,latestEq:"Últimos terremotos significativos",last24:"Últimas 24 h · ",depth:d=>`profundidad ${d} km`,report:"informe",
+ cwaUpd:d=>"Datos de la CWA actualizados "+d,cwaOff:d=>"SIN CONEXIÓN – datos de la CWA guardados de "+d,cwaBad:"La CWA no aceptó esta clave. Compruébala y guárdala de nuevo.",cwaErr:e=>`No se pudo conectar con la CWA (${e}). Se reintentará.`,changeKey:"cambiar clave",
+ offNote:"Antes de salir: amplía el mapa a la zona de tu ruta y pulsa Guardar. El mapa topográfico de esa zona (con detalle de senderos) queda en el móvil y funciona sin cobertura. El GPS también funciona sin cobertura.",
+ saveArea:"Guardar esta zona",delMaps:"Borrar mapas guardados",tooLarge:n=>`Esta zona necesita ${n} teselas, demasiadas. Amplía más cerca de tu ruta (máx. 2.500) e inténtalo de nuevo.`,saving:(d,n)=>`Guardando mapa… ${d} / ${n}`,
+ saved:"Zona guardada.",savedFail:f=>`Guardado, pero fallaron ${f} teselas (¿poca cobertura?). Pulsa Guardar otra vez.`,deleted:"Borrado.",tiles:(n,mb)=>`${n} teselas guardadas en este móvil${mb!=null?` · unos ${mb} MB usados`:""}.`,noCache:"Este navegador no puede guardar mapas sin conexión.",
+ start:"Empezar a grabar",stop:"Parar",gpx:"Guardar GPX",clear:"Borrar",clearAgain:"Pulsa otra vez para borrar",dist:"Distancia",climb:"Desnivel positivo",time:"Tiempo",pts:"Puntos GPS",
+ recOn:"● Grabando",recOff:"Detenido",noTrack:"Aún no hay ruta",resumed:"Grabación reanudada",
+ trkNote:"Mantén la app abierta y la pantalla encendida mientras grabas: los móviles pausan las apps web en segundo plano. Si el móvil lo permite, la pantalla se mantiene encendida automáticamente. La ruta se guarda en el móvil sobre la marcha.",
+ emerg:`Emergencias en Taiwán: <b>119</b> (bomberos / rescate / ambulancia) · <b>110</b> (policía) · <b>112</b> (desde cualquier móvil, incluso sin SIM).<br>Información oficial: <a href="https://www.cwa.gov.tw/V8/E/P/Warning/W26.html">Avisos de la CWA (inglés)</a> · <a href="https://www.cwa.gov.tw/V8/E/E/index.html">Terremotos (inglés)</a> · <a href="https://hike.taiwan.gov.tw/">Permisos de montaña de Taiwán</a>`,
+ dataNote:"Tiempo: Open-Meteo (gratis). Mapa: OpenTopoMap / colaboradores de OpenStreetMap. Los valores son previsiones de modelo para tu posición, no una estación meteorológica en la montaña.",
+ phen:{"豪雨":"Lluvia torrencial","大豪雨":"Lluvia torrencial extrema","超大豪雨":"Lluvia torrencial muy extrema","大雨":"Lluvia fuerte","陸上強風":"Viento fuerte (tierra)","濃霧":"Niebla densa","低溫":"Temperatura baja","高溫":"Temperatura alta","颱風":"Tifón","海上颱風":"Tifón en el mar","陸上颱風":"Tifón en tierra"},sig:{"特報":"aviso","警報":"alerta"},
+ skyBtn:"★ Abrir buscador de estrellas",skyTitle:"Buscador de estrellas",modeChart:"Mapa del cielo",modePhone:"Apuntar el móvil",redBtn:"Luz roja",listBtn:"Estrellas visibles",now:"Ahora",
+ loadingSky:"Cargando el catálogo de estrellas…",skyFail:"No se pudo cargar el catálogo de estrellas. Conéctate una vez para descargarlo; después funciona sin conexión.",
+ tapHint:"Toca una estrella, un planeta o la Luna para ver detalles.",calib:"Deja el móvil plano 2 segundos para calibrar la brújula y luego levántalo hacia el cielo.",
+ noSensor:"Los sensores de movimiento no están disponibles o no se permitieron. Usa el mapa del cielo.",
+ navNo:n=>`Estrella de navegación n.º ${n} del Almanaque Náutico`,poleStar:"Estrella Polar: su altura ≈ tu latitud",
+ altaz:(a,z)=>`Altura ${a} · Azimut ${z}`,magn:m=>`magnitud ${m}`,shaDec:(s,d)=>`SHA ${s} · Dec ${d}`,raDec:(r,d)=>`AR ${r} · Dec ${d}`,
+ below:"bajo el horizonte",plType:"planeta",cardinal:["N","E","S","O"],sunN:"Sol",moonN2:"Luna",
+ pl:{mercury:"Mercurio",venus:"Venus",mars:"Marte",jupiter:"Júpiter",saturn:"Saturno"},
+ skyNote:"Posiciones calculadas para tu ubicación y hora (corregida la declinación magnética de Taiwán). La brújula del móvil puede desviarse 5–15°: úsalo para identificar estrellas, no para navegar.",
+ visNone:"Ahora no hay estrellas brillantes ni planetas sobre el horizonte.",navFound:n=>`${n} de 58 estrellas de navegación cargadas`,closeBtn:"Cerrar",
+ hAir:"Calidad del aire y UV",aqi:"Índice de calidad del aire (US AQI)",aqCat:["Buena","Moderada","Mala para grupos sensibles","Mala","Muy mala","Peligrosa"],aqNone:"No disponible ahora",
+ pmFine:"partículas finas",pmCoarse:"partículas gruesas",dust:d=>`incl. polvo ${d} µg/m³`,o3:"Ozono O₃",no2:"Dióxido de nitrógeno NO₂",so2:"Dióxido de azufre SO₂",co:"Monóxido de carbono CO",
+ airNote:"Las partículas (PM2,5, PM10) se miden por peso por metro cúbico (µg/m³), no en ppm. Los gases se convierten a ppb / ppm con la presión y temperatura locales. Fuente: previsión CAMS de Copernicus vía Open-Meteo, un modelo regional grueso; el aire de las cumbres suele ser más limpio.",
+ acid:"Lluvia ácida (estimada)",noRain:"No se espera lluvia",acidLv:["Bajo","Moderado","Alto"],
+ acidTip:"Estimada a partir de la previsión de lluvia y los gases acidificantes (SO₂, NO₂). Taiwán dejó de publicar el pH de la lluvia en tiempo real en 2022, así que no es una medición. No bebas agua de lluvia; enjuaga piel y equipo tras lluvia intensa con aire contaminado.",
+ aqBad:n=>`Aire insalubre (AQI ${n}): tómatelo con calma en las subidas; las personas sensibles deberían usar mascarilla.`,aqSens:n=>`Calidad del aire AQI ${n}: mala para grupos sensibles (asma, enfermedades cardíacas o pulmonares).`,
+ uv:"Ultravioleta (índice UV)",uvCat:["Bajo","Moderado","Alto","Muy alto","Extremo"],uvPeak:(v,c,h)=>`Máximo de hoy ${v} (${c}) hacia las ${h}:00.`,
+ uvAdv:["Riesgo mínimo. Gafas de sol en días luminosos.","Gorra, gafas de sol y protector solar FPS 30+; busca sombra al mediodía.","Limita el sol de 10:00 a 14:00; FPS 30+ cada 2 h, manga larga.","La piel clara puede quemarse en unos 15 minutos: cúbrete, FPS 50+, gafas con filtro UV.","La piel clara puede quemarse en menos de 10 minutos: evita el sol del mediodía en crestas abiertas, cubre toda la piel, FPS 50+, gafas envolventes."],
+ uvAlt:"El UV aumenta un 10 % cada 1.000 m de altitud y la nieve fresca refleja hasta el 80 %, así que en las cumbres puede ser más fuerte que la previsión.",uvAlert:n=>`UV muy fuerte (índice ${n}): cubre la piel, FPS 50+ y gafas de sol; en la nieve hay riesgo de ceguera de las nieves.`,
+ spk:"Leer en voz alta",autoSpk:"Leer en voz alta las nuevas alertas",noVoice:"Este móvil no tiene voz instalada para este idioma. Añade una en los ajustes (Accesibilidad → Contenido leído / Texto a voz).",noTTS:"Este navegador no puede leer en voz alta."},
+
+de:{app:"Taiwan-Bergführer",useLoc:"Mein Standort",locating:"Standort wird ermittelt…",waitGps:"Warte auf GPS…",
+ hAlerts:"Sicherheitswarnungen",hNow:"Hier und jetzt",hTrack:"Routenaufzeichnung",hCwa:"Offizielle CWA-Warnungen",hRisk:"Tierrisiko (geschätzt)",hSky:"Himmel",hOffline:"Offline-Karten",hEmerg:"Notfall",
+ leadLbl:"Vor Sonnenuntergang warnen:",hours:n=>n+" Std.",
+ alt:"Höhe",temp:"Temperatur",press:"Luftdruck",o2:"Sauerstoff",hum:"Luftfeuchte",prec:"Niederschlag",wind:"Wind",wx:"Wetter",
+ fromGps:"vom Handy-GPS",summit:"Gipfelhöhe",terrain:"Geländemodell",feels:n=>"gefühlt "+n+" °C",seaLvl:"Meereshöhe ≈ 1013 hPa",o2sub:"Meereshöhen-Äquivalent (Luft enthält immer 20,9 % O₂)",
+ next6:n=>"Regenwahrscheinlichkeit in 6 Std. bis "+n+" %",windSub:(d,deg,g)=>`${d} (${deg}°), Böen ${g}`,uvmax:n=>"UV-Maximum heute "+n,
+ thunder:"Gewitter: Grate und Gipfel sofort verlassen.",fog:"Nebel: hohe Gefahr, den Weg zu verlieren. Folge deinem GPS-Track und bleibt zusammen.",
+ rain200:"Starkregen vorhergesagt (≥200 mm/Tag): große Gefahr von Erdrutschen und Sturzfluten. Umkehren erwägen.",rain80:"Kräftiger Regen vorhergesagt (≥80 mm/Tag): Vorsicht vor Steinschlag, Erdrutschen und steigenden Bächen.",
+ gust:n=>`Starke Böen (${n} km/h): gefährlich auf ausgesetzten Graten.`,cold:n=>`Kälte: gefühlt ${n} °C. Unterkühlungsgefahr bei Nässe; mehr Schichten anziehen.`,thin:"Dünne Luft: auf Höhenkrankheit achten (Kopfschmerz, Übelkeit, Schwindel). Absteigen, wenn es schlimmer wird.",
+ noAlert:"Keine Wetterwarnungen in der Vorhersage. Für Taifune und Erdbeben unten den CWA-Bereich prüfen.",
+ sunSoon:(d,tm)=>`Nur noch ${d} Tageslicht (Sonnenuntergang ${tm}). Jetzt mit dem Abstieg beginnen.`,afterSun:"Nach Sonnenuntergang: Stirnlampe benutzen, auf dem Weg bleiben und vorsichtig gehen.",dur:(h,m)=>h?`${h} Std. ${m} Min.`:`${m} Min.`,
+ sunrise:"Sonnenaufgang",sunset:"Sonnenuntergang",moon:"Mond",today:"Heute",dayLeft:"Verbleibendes Tageslicht",sunGone:"die Sonne ist untergegangen",tomorrow:t=>"morgen "+t,offRidge:"bis dahin weg von ausgesetzten Graten",
+ lit:(p,a)=>`${p} % beleuchtet, Alter ${a} Tage`,rainTot:r=>`Regen gesamt ${r} mm`,
+ moonN:["Neumond","Zunehmende Sichel","Erstes Viertel","Zunehmender Mond","Vollmond","Abnehmender Mond","Letztes Viertel","Abnehmende Sichel"],
+ wmo:{0:"Klar",1:"Überwiegend klar",2:"Teilweise bewölkt",3:"Bedeckt",45:"Nebel",48:"Raureifnebel",51:"Leichter Niesel",53:"Niesel",55:"Starker Niesel",61:"Leichter Regen",63:"Regen",65:"Starker Regen",71:"Leichter Schnee",73:"Schnee",75:"Starker Schnee",80:"Schauer",81:"Starke Schauer",82:"Heftige Schauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Schweres Gewitter"},
+ dirs:["N","NNO","NO","ONO","O","OSO","SO","SSO","S","SSW","SW","WSW","W","WNW","NW","NNW"],
+ fetching:"Live-Daten werden geladen…",updated:t=>"Aktualisiert "+t,offline:t=>"OFFLINE – gespeicherte Daten von "+t,noData:e=>"Keine Verbindung und noch keine gespeicherten Daten. ("+e+")",
+ gpsNone:"Dieser Browser hat keinen GPS-Zugriff.",gpsErr:m=>"GPS nicht verfügbar: "+m+". Tippe stattdessen auf einen Gipfel oder die Karte.",you:a=>`Du bist hier (±${a} m)`,selected:"Gewählter Punkt",
+ hornet:"Hornissen (Vespa)",snake:"Schlangen",lv:["Gering","Mäßig","Hoch","Sehr hoch"],
+ hornetTip:"Hauptsaison August–Oktober. Keine schwarze oder dunkle Kleidung, kein Parfüm. Bei einem Angriff den Kopf schützen und über 50 m weglaufen; nicht schlagen.",
+ snakeTip:"Am aktivsten in warmen Monaten unter 2.000 m. Auf den Weg achten und einen Stock benutzen. Bei einem Biss: ruhig bleiben, Glied ruhigstellen, 119 anrufen, Aussehen der Schlange merken.",
+ riskNote:"Taiwan hat kein Live-Messnetz für Hornissen oder Schlangen. Diese Werte werden aus Jahreszeit, Temperatur, Höhe, Tageslicht, Regen und Wind geschätzt – eine Erinnerung zur Vorsicht, keine Garantie.",
+ top10:"Die 10 höchsten Gipfel",results:"Suchergebnisse",phTop:n=>`Die 10 höchsten werden gezeigt. Namen eingeben, um alle ${n} Gipfel über 3.000 m zu durchsuchen.`,phMatch:(a,b)=>`${a} von ${b} Gipfeln passen`,onMap:n=>`· ${n} Gipfel auf der Karte`,
+ searchPh:"Alle Gipfel suchen, z. B. 玉山 oder Jade",refresh:"Liste aktualisieren",csv:"CSV herunterladen",noMatch:q=>`Kein Gipfel passt zu „${q}“.`,
+ psSaved:d=>`Gipfelliste von OpenStreetMap, am ${d} auf diesem Handy gespeichert. Tippe auf einen Gipfel oder die Karte für die Bedingungen.`,psDl:"Die Liste der 3.000-m-Gipfel wird von OpenStreetMap geladen…",
+ psNew:"Gipfelliste von OpenStreetMap-Mitwirkenden (benannte Gipfel ≥3.000 m), heute aktualisiert. Höhen laut Karte, können leicht von amtlichen Vermessungen abweichen.",
+ psFailS:"Aktualisierung fehlgeschlagen; die gespeicherte Liste wird verwendet.",psFailB:"OpenStreetMap nicht erreichbar; die 8 eingebauten Gipfel werden gezeigt. Bei Empfang „Liste aktualisieren“ tippen.",psTap:"Tippe auf einen Gipfel (oder irgendwo auf die Karte), um die Bedingungen zu sehen.",
+ cwaSetup:`Warnungen vor Taifun, Starkregen, Sturm und Nebel sowie Erdbebenberichte kommen direkt von Taiwans Zentralem Wetteramt. Hol dir einen kostenlosen Schlüssel auf <a href="https://opendata.cwa.gov.tw/userLogin">opendata.cwa.gov.tw</a> (會員登入 → 取得授權碼) und füge ihn hier ein. Er wird nur auf diesem Handy gespeichert.`,
+ saveKey:"Schlüssel speichern",noWarn:"Keine aktiven CWA-Wetter- oder Taifunwarnungen.",until:d=>" · bis "+d,latestEq:"Letzte starke Erdbeben",last24:"Letzte 24 Std. · ",depth:d=>`Tiefe ${d} km`,report:"Bericht",
+ cwaUpd:d=>"CWA-Daten aktualisiert "+d,cwaOff:d=>"OFFLINE – gespeicherte CWA-Daten von "+d,cwaBad:"Die CWA hat diesen Schlüssel nicht akzeptiert. Bitte prüfen und erneut speichern.",cwaErr:e=>`CWA nicht erreichbar (${e}). Neuer Versuch folgt.`,changeKey:"Schlüssel ändern",
+ offNote:"Vor der Tour: Karte auf das Routengebiet zoomen und auf Speichern tippen. Die topografische Karte dieses Gebiets (bis zum Wegdetail) bleibt auf dem Handy und funktioniert ohne Empfang. GPS funktioniert ebenfalls ohne Empfang.",
+ saveArea:"Diesen Kartenausschnitt speichern",delMaps:"Gespeicherte Karten löschen",tooLarge:n=>`Dieses Gebiet braucht ${n} Kacheln – zu groß. Näher an die Route zoomen (max. 2.500) und erneut versuchen.`,saving:(d,n)=>`Karte wird gespeichert… ${d} / ${n}`,
+ saved:"Gebiet gespeichert.",savedFail:f=>`Gespeichert, aber ${f} Kacheln fehlgeschlagen (schwacher Empfang?) – nochmals Speichern tippen.`,deleted:"Gelöscht.",tiles:(n,mb)=>`${n} Kartenkacheln auf diesem Handy gespeichert${mb!=null?` · etwa ${mb} MB belegt`:""}.`,noCache:"Dieser Browser kann keine Offline-Karten speichern.",
+ start:"Aufzeichnung starten",stop:"Stopp",gpx:"GPX speichern",clear:"Löschen",clearAgain:"Zum Löschen nochmals tippen",dist:"Strecke",climb:"Aufstieg gesamt",time:"Zeit",pts:"GPS-Punkte",
+ recOn:"● Aufnahme läuft",recOff:"Gestoppt",noTrack:"Noch keine Route",resumed:"Aufzeichnung fortgesetzt",
+ trkNote:"Lass die App während der Aufzeichnung geöffnet und den Bildschirm an – Handys pausieren Web-Apps im Hintergrund. Wo möglich, bleibt der Bildschirm automatisch an. Die Route wird laufend auf dem Handy gespeichert.",
+ emerg:`Notruf in Taiwan: <b>119</b> (Feuerwehr / Rettung / Krankenwagen) · <b>110</b> (Polizei) · <b>112</b> (von jedem Handy, auch ohne SIM).<br>Offizielle Infos: <a href="https://www.cwa.gov.tw/V8/E/P/Warning/W26.html">CWA-Warnungen (Englisch)</a> · <a href="https://www.cwa.gov.tw/V8/E/E/index.html">Erdbeben (Englisch)</a> · <a href="https://hike.taiwan.gov.tw/">Bergtour-Genehmigungen Taiwan</a>`,
+ dataNote:"Wetter: Open-Meteo (kostenlos). Karte: OpenTopoMap / OpenStreetMap-Mitwirkende. Die Werte sind Modellvorhersagen für deine Position, keine Wetterstation auf dem Berg.",
+ phen:{"豪雨":"Starkregen","大豪雨":"Extremer Starkregen","超大豪雨":"Sehr extremer Starkregen","大雨":"Kräftiger Regen","陸上強風":"Sturm (Land)","濃霧":"Dichter Nebel","低溫":"Kälte","高溫":"Hitze","颱風":"Taifun","海上颱風":"Taifun (See)","陸上颱風":"Taifun (Land)"},sig:{"特報":"Hinweis","警報":"Warnung"},
+ skyBtn:"★ Sternfinder öffnen",skyTitle:"Sternfinder",modeChart:"Sternkarte",modePhone:"Handy ausrichten",redBtn:"Rotlicht",listBtn:"Sichtbare Sterne",now:"Jetzt",
+ loadingSky:"Sternkatalog wird geladen…",skyFail:"Der Sternkatalog konnte nicht geladen werden. Einmal online öffnen zum Herunterladen; danach funktioniert er offline.",
+ tapHint:"Tippe auf einen Stern, Planeten oder den Mond für Details.",calib:"Handy 2 Sekunden flach halten, um den Kompass zu kalibrieren, dann zum Himmel richten.",
+ noSensor:"Bewegungssensoren sind nicht verfügbar oder nicht erlaubt. Nutze die Sternkarte.",
+ navNo:n=>`Navigationsstern Nr. ${n} des Nautischen Almanachs`,poleStar:"Polarstern – seine Höhe ≈ deine geografische Breite",
+ altaz:(a,z)=>`Höhe ${a} · Azimut ${z}`,magn:m=>`Helligkeit ${m} mag`,shaDec:(s,d)=>`SHA ${s} · Dekl. ${d}`,raDec:(r,d)=>`RA ${r} · Dekl. ${d}`,
+ below:"unter dem Horizont",plType:"Planet",cardinal:["N","O","S","W"],sunN:"Sonne",moonN2:"Mond",
+ pl:{mercury:"Merkur",venus:"Venus",mars:"Mars",jupiter:"Jupiter",saturn:"Saturn"},
+ skyNote:"Positionen für deinen Standort und deine Zeit berechnet (Taiwans magnetische Deklination korrigiert). Handy-Kompasse können 5–15° abweichen: zum Erkennen von Sternen, nicht zum Navigieren.",
+ visNone:"Zurzeit keine hellen Sterne oder Planeten über dem Horizont.",navFound:n=>`${n} von 58 Navigationssternen geladen`,closeBtn:"Schließen",
+ hAir:"Luftqualität & UV",aqi:"Luftqualitätsindex (US AQI)",aqCat:["Gut","Mäßig","Ungesund für empfindliche Gruppen","Ungesund","Sehr ungesund","Gefährlich"],aqNone:"Derzeit nicht verfügbar",
+ pmFine:"Feinstaub",pmCoarse:"grober Staub",dust:d=>`inkl. Staub ${d} µg/m³`,o3:"Ozon O₃",no2:"Stickstoffdioxid NO₂",so2:"Schwefeldioxid SO₂",co:"Kohlenmonoxid CO",
+ airNote:"Partikel (PM2,5, PM10) werden als Gewicht pro Kubikmeter (µg/m³) gemessen, nicht in ppm. Gase werden mit dem örtlichen Luftdruck und der Temperatur in ppb / ppm umgerechnet. Quelle: Copernicus-CAMS-Vorhersage über Open-Meteo – ein grobes Regionalmodell, Gipfelluft ist meist sauberer.",
+ acid:"Saurer Regen (geschätzt)",noRain:"Kein Regen erwartet",acidLv:["Gering","Mäßig","Hoch"],
+ acidTip:"Geschätzt aus Regenvorhersage und säurebildenden Gasen (SO₂, NO₂). Taiwan veröffentlicht seit 2022 keinen Live-pH-Wert des Regens mehr, dies ist also keine Messung. Kein Regenwasser trinken; Haut und Ausrüstung nach starkem Regen in verschmutzter Luft abspülen.",
+ aqBad:n=>`Ungesunde Luft (AQI ${n}): steile Anstiege langsam angehen; empfindliche Personen sollten eine Maske tragen.`,aqSens:n=>`Luftqualität AQI ${n}: ungesund für empfindliche Gruppen (Asthma, Herz- oder Lungenerkrankungen).`,
+ uv:"Ultraviolett (UV-Index)",uvCat:["Niedrig","Mäßig","Hoch","Sehr hoch","Extrem"],uvPeak:(v,c,h)=>`Tageshöchstwert ${v} (${c}) gegen ${h}:00 Uhr.`,
+ uvAdv:["Geringes Risiko. Sonnenbrille an hellen Tagen.","Hut, Sonnenbrille und Sonnencreme LSF 30+; mittags Schatten suchen.","Sonne von 10–14 Uhr meiden; LSF 30+ alle 2 Std. erneuern, lange Ärmel.","Helle Haut kann in etwa 15 Minuten verbrennen: bedecken, LSF 50+, Sonnenbrille mit UV-Schutz.","Helle Haut kann in unter 10 Minuten verbrennen: Mittagssonne auf offenen Graten meiden, alle Haut bedecken, LSF 50+, Rundum-Sonnenbrille."],
+ uvAlt:"UV nimmt pro 1.000 Höhenmeter um etwa 10 % zu, frischer Schnee reflektiert bis zu 80 % – auf hohen Gipfeln kann es stärker sein als vorhergesagt.",uvAlert:n=>`Sehr starke UV-Strahlung (Index ${n}): Haut bedecken, LSF 50+ und Sonnenbrille; auf Schnee droht Schneeblindheit.`,
+ spk:"Vorlesen",autoSpk:"Neue Warnungen automatisch vorlesen",noVoice:"Auf diesem Handy ist keine Stimme für diese Sprache installiert. In den Einstellungen hinzufügen (Bedienungshilfen → Gesprochene Inhalte / Text-in-Sprache).",noTTS:"Dieser Browser kann nicht vorlesen."},
+
+nl:{app:"Taiwan-berggids",useLoc:"Mijn locatie",locating:"Locatie bepalen…",waitGps:"Wachten op gps…",
+ hAlerts:"Veiligheidswaarschuwingen",hNow:"Hier en nu",hTrack:"Route opnemen",hCwa:"Officiële CWA-waarschuwingen",hRisk:"Risico dieren (geschat)",hSky:"Hemel",hOffline:"Offline kaarten",hEmerg:"Noodgevallen",
+ leadLbl:"Waarschuw mij voor zonsondergang:",hours:n=>n+" uur",
+ alt:"Hoogte",temp:"Temperatuur",press:"Luchtdruk",o2:"Zuurstof",hum:"Luchtvochtigheid",prec:"Neerslag",wind:"Wind",wx:"Weer",
+ fromGps:"van gps telefoon",summit:"hoogte top",terrain:"terreinmodel",feels:n=>"voelt als "+n+" °C",seaLvl:"zeeniveau ≈ 1013 hPa",o2sub:"zeeniveau-equivalent (lucht bevat altijd 20,9 % O₂)",
+ next6:n=>"kans op regen in 6 uur tot "+n+" %",windSub:(d,deg,g)=>`${d} (${deg}°), windstoten ${g}`,uvmax:n=>"UV-maximum vandaag "+n,
+ thunder:"Onweer: verlaat nu kammen en toppen.",fog:"Mist: groot risico het pad kwijt te raken. Volg je gps-route en blijf bij elkaar.",
+ rain200:"Zeer zware regen verwacht (≥200 mm/dag): groot gevaar voor aardverschuivingen en plotselinge overstromingen. Overweeg terug te keren.",rain80:"Zware regen verwacht (≥80 mm/dag): let op vallend gesteente, aardverschuivingen en stijgende beken.",
+ gust:n=>`Harde windstoten (${n} km/h): gevaarlijk op open kammen.`,cold:n=>`Koud: voelt als ${n} °C. Kans op onderkoeling als je nat wordt; trek extra lagen aan.`,thin:"IJle lucht: let op hoogteziekte (hoofdpijn, misselijkheid, duizeligheid). Daal af als het erger wordt.",
+ noAlert:"Geen weerwaarschuwingen in de verwachting. Kijk hieronder bij de CWA voor tyfoons en aardbevingen.",
+ sunSoon:(d,tm)=>`Nog maar ${d} daglicht (zonsondergang ${tm}). Begin nu met afdalen.`,afterSun:"Na zonsondergang: gebruik een hoofdlamp, blijf op het pad en loop voorzichtig.",dur:(h,m)=>h?`${h} uur ${m} min`:`${m} min`,
+ sunrise:"Zonsopkomst",sunset:"Zonsondergang",moon:"Maan",today:"Vandaag",dayLeft:"Resterend daglicht",sunGone:"de zon is onder",tomorrow:t=>"morgen "+t,offRidge:"zorg dat je dan van de open kammen af bent",
+ lit:(p,a)=>`${p} % verlicht, leeftijd ${a} d`,rainTot:r=>`totale regen ${r} mm`,
+ moonN:["Nieuwe maan","Wassende sikkel","Eerste kwartier","Wassende maan","Volle maan","Afnemende maan","Laatste kwartier","Afnemende sikkel"],
+ wmo:{0:"Helder",1:"Overwegend helder",2:"Half bewolkt",3:"Bewolkt",45:"Mist",48:"Rijpmist",51:"Lichte motregen",53:"Motregen",55:"Zware motregen",61:"Lichte regen",63:"Regen",65:"Zware regen",71:"Lichte sneeuw",73:"Sneeuw",75:"Zware sneeuw",80:"Buien",81:"Zware buien",82:"Hevige buien",95:"Onweer",96:"Onweer met hagel",99:"Zwaar onweer"},
+ dirs:["N","NNO","NO","ONO","O","OZO","ZO","ZZO","Z","ZZW","ZW","WZW","W","WNW","NW","NNW"],
+ fetching:"Actuele gegevens ophalen…",updated:t=>"Bijgewerkt "+t,offline:t=>"OFFLINE – opgeslagen gegevens van "+t,noData:e=>"Geen verbinding en nog geen opgeslagen gegevens. ("+e+")",
+ gpsNone:"Deze browser heeft geen toegang tot gps.",gpsErr:m=>"Gps niet beschikbaar: "+m+". Tik op een top of op de kaart.",you:a=>`Je bent hier (±${a} m)`,selected:"Gekozen punt",
+ hornet:"Hoornaars (Vespa)",snake:"Slangen",lv:["Laag","Matig","Hoog","Zeer hoog"],
+ hornetTip:"Hoogseizoen augustus–oktober. Vermijd zwarte of donkere kleding en parfum. Word je aangevallen, bescherm je hoofd en ren meer dan 50 m weg; niet slaan.",
+ snakeTip:"Het actiefst in warme maanden onder 2.000 m. Let op waar je stapt en gebruik een stok. Bij een beet: blijf kalm, houd het lichaamsdeel stil, bel 119 en onthoud hoe de slang eruitzag.",
+ riskNote:"Taiwan heeft geen live meetnet voor hoornaars of slangen. Deze scores zijn geschat op basis van seizoen, temperatuur, hoogte, daglicht, regen en wind – een herinnering om alert te blijven, geen garantie.",
+ top10:"De 10 hoogste toppen",results:"Zoekresultaten",phTop:n=>`De 10 hoogste worden getoond. Typ een naam om alle ${n} toppen boven 3.000 m te doorzoeken.`,phMatch:(a,b)=>`${a} van ${b} toppen komen overeen`,onMap:n=>`· ${n} toppen op de kaart`,
+ searchPh:"Zoek toppen, bijv. 玉山 of Jade",refresh:"Lijst vernieuwen",csv:"CSV downloaden",noMatch:q=>`Geen top komt overeen met ‘${q}’.`,
+ psSaved:d=>`Toppenlijst van OpenStreetMap, op ${d} op deze telefoon opgeslagen. Tik op een top of de kaart voor de omstandigheden.`,psDl:"Lijst met toppen van 3.000 m wordt van OpenStreetMap gedownload…",
+ psNew:"Toppenlijst van OpenStreetMap-bijdragers (toppen met naam ≥3.000 m), vandaag bijgewerkt. Hoogtes volgens de kaart, kunnen iets afwijken van officiële metingen.",
+ psFailS:"Bijwerken mislukt; de opgeslagen lijst wordt gebruikt.",psFailB:"OpenStreetMap niet bereikbaar; de 8 ingebouwde toppen worden getoond. Tik op Lijst vernieuwen als je bereik hebt.",psTap:"Tik op een top (of ergens op de kaart) om de omstandigheden te zien.",
+ cwaSetup:`Waarschuwingen voor tyfoons, zware regen, harde wind en mist, plus aardbevingsberichten, komen rechtstreeks van Taiwans Centrale Weerdienst. Vraag een gratis sleutel aan op <a href="https://opendata.cwa.gov.tw/userLogin">opendata.cwa.gov.tw</a> (會員登入 → 取得授權碼) en plak die hier. Hij wordt alleen op deze telefoon bewaard.`,
+ saveKey:"Sleutel opslaan",noWarn:"Geen actieve CWA-weer- of tyfoonwaarschuwingen.",until:d=>" · tot "+d,latestEq:"Laatste zware aardbevingen",last24:"Laatste 24 uur · ",depth:d=>`diepte ${d} km`,report:"rapport",
+ cwaUpd:d=>"CWA-gegevens bijgewerkt "+d,cwaOff:d=>"OFFLINE – opgeslagen CWA-gegevens van "+d,cwaBad:"De CWA heeft deze sleutel niet geaccepteerd. Controleer hem en sla opnieuw op.",cwaErr:e=>`CWA niet bereikbaar (${e}). Wordt opnieuw geprobeerd.`,changeKey:"sleutel wijzigen",
+ offNote:"Voor vertrek: zoom de kaart in op je routegebied en tik op Opslaan. De topografische kaart van dat gebied (tot op paadniveau) blijft op de telefoon en werkt zonder bereik. Gps werkt ook zonder bereik.",
+ saveArea:"Dit kaartgebied opslaan",delMaps:"Opgeslagen kaarten wissen",tooLarge:n=>`Dit gebied heeft ${n} tegels nodig – te groot. Zoom verder in op je route (max. 2.500) en probeer opnieuw.`,saving:(d,n)=>`Kaart opslaan… ${d} / ${n}`,
+ saved:"Gebied opgeslagen.",savedFail:f=>`Opgeslagen, maar ${f} tegels mislukt (zwak bereik?) – tik nogmaals op Opslaan.`,deleted:"Gewist.",tiles:(n,mb)=>`${n} kaarttegels op deze telefoon opgeslagen${mb!=null?` · ongeveer ${mb} MB gebruikt`:""}.`,noCache:"Deze browser kan geen offline kaarten opslaan.",
+ start:"Opname starten",stop:"Stoppen",gpx:"GPX opslaan",clear:"Wissen",clearAgain:"Tik nogmaals om te wissen",dist:"Afstand",climb:"Totale stijging",time:"Tijd",pts:"Gps-punten",
+ recOn:"● Opname loopt",recOff:"Gestopt",noTrack:"Nog geen route",resumed:"Opname hervat",
+ trkNote:"Houd de app open en het scherm aan tijdens het opnemen – telefoons pauzeren web-apps op de achtergrond. Waar mogelijk blijft het scherm automatisch aan. Je route wordt onderweg op de telefoon bewaard.",
+ emerg:`Noodnummers in Taiwan: <b>119</b> (brandweer / redding / ambulance) · <b>110</b> (politie) · <b>112</b> (vanaf elke mobiel, ook zonder simkaart).<br>Officiële info: <a href="https://www.cwa.gov.tw/V8/E/P/Warning/W26.html">CWA-waarschuwingen (Engels)</a> · <a href="https://www.cwa.gov.tw/V8/E/E/index.html">Aardbevingen (Engels)</a> · <a href="https://hike.taiwan.gov.tw/">Bergvergunningen Taiwan</a>`,
+ dataNote:"Weer: Open-Meteo (gratis). Kaart: OpenTopoMap / OpenStreetMap-bijdragers. De waarden zijn modelverwachtingen voor jouw positie, geen weerstation op de berg.",
+ phen:{"豪雨":"Zeer zware regen","大豪雨":"Extreem zware regen","超大豪雨":"Zeer extreem zware regen","大雨":"Zware regen","陸上強風":"Harde wind (land)","濃霧":"Dichte mist","低溫":"Kou","高溫":"Hitte","颱風":"Tyfoon","海上颱風":"Tyfoon (zee)","陸上颱風":"Tyfoon (land)"},sig:{"特報":"melding","警報":"waarschuwing"},
+ skyBtn:"★ Sterrenzoeker openen",skyTitle:"Sterrenzoeker",modeChart:"Sterrenkaart",modePhone:"Telefoon richten",redBtn:"Rood licht",listBtn:"Zichtbare sterren",now:"Nu",
+ loadingSky:"Sterrencatalogus laden…",skyFail:"De sterrencatalogus kon niet worden geladen. Open hem één keer met internet; daarna werkt hij offline.",
+ tapHint:"Tik op een ster, planeet of de maan voor details.",calib:"Leg de telefoon 2 seconden plat om het kompas te kalibreren en richt hem dan naar de hemel.",
+ noSensor:"Bewegingssensoren zijn niet beschikbaar of niet toegestaan. Gebruik de sterrenkaart.",
+ navNo:n=>`Navigatiester nr. ${n} uit de Nautische Almanak`,poleStar:"Poolster – haar hoogte ≈ jouw breedtegraad",
+ altaz:(a,z)=>`Hoogte ${a} · Azimut ${z}`,magn:m=>`magnitude ${m}`,shaDec:(s,d)=>`SHA ${s} · Decl. ${d}`,raDec:(r,d)=>`RK ${r} · Decl. ${d}`,
+ below:"onder de horizon",plType:"planeet",cardinal:["N","O","Z","W"],sunN:"Zon",moonN2:"Maan",
+ pl:{mercury:"Mercurius",venus:"Venus",mars:"Mars",jupiter:"Jupiter",saturn:"Saturnus"},
+ skyNote:"Posities berekend voor jouw locatie en tijd (Taiwanese magnetische declinatie gecorrigeerd). Telefoonkompassen kunnen 5–15° afwijken: gebruik dit om sterren te herkennen, niet om te navigeren.",
+ visNone:"Op dit moment geen heldere sterren of planeten boven de horizon.",navFound:n=>`${n} van de 58 navigatiesterren geladen`,closeBtn:"Sluiten",
+ hAir:"Luchtkwaliteit & UV",aqi:"Luchtkwaliteitsindex (US AQI)",aqCat:["Goed","Matig","Ongezond voor gevoelige groepen","Ongezond","Zeer ongezond","Gevaarlijk"],aqNone:"Nu niet beschikbaar",
+ pmFine:"fijnstof",pmCoarse:"grof stof",dust:d=>`incl. stof ${d} µg/m³`,o3:"Ozon O₃",no2:"Stikstofdioxide NO₂",so2:"Zwaveldioxide SO₂",co:"Koolmonoxide CO",
+ airNote:"Deeltjes (PM2,5, PM10) worden gemeten als gewicht per kubieke meter (µg/m³), niet in ppm. Gassen worden met de plaatselijke luchtdruk en temperatuur omgerekend naar ppb / ppm. Bron: Copernicus CAMS-verwachting via Open-Meteo – een grof regionaal model, de lucht op toppen is meestal schoner.",
+ acid:"Zure regen (geschat)",noRain:"Geen regen verwacht",acidLv:["Laag","Matig","Hoog"],
+ acidTip:"Geschat uit de regenverwachting en verzurende gassen (SO₂, NO₂). Taiwan publiceert sinds 2022 geen live pH van regen meer, dus dit is geen meting. Drink geen regenwater; spoel huid en uitrusting af na zware regen in vervuilde lucht.",
+ aqBad:n=>`Ongezonde lucht (AQI ${n}): doe het rustig aan op steile stukken; gevoelige mensen kunnen beter een mondkapje dragen.`,aqSens:n=>`Luchtkwaliteit AQI ${n}: ongezond voor gevoelige groepen (astma, hart- of longziekten).`,
+ uv:"Ultraviolet (UV-index)",uvCat:["Laag","Matig","Hoog","Zeer hoog","Extreem"],uvPeak:(v,c,h)=>`Maximum vandaag ${v} (${c}) rond ${h}:00 uur.`,
+ uvAdv:["Weinig risico. Zonnebril op heldere dagen.","Pet, zonnebril en zonnebrand SPF 30+; zoek rond het middaguur schaduw.","Beperk de zon van 10 tot 14 uur; SPF 30+ elke 2 uur opnieuw, lange mouwen.","Een lichte huid kan in ongeveer 15 minuten verbranden: bedek je, SPF 50+, zonnebril met UV-filter.","Een lichte huid kan in minder dan 10 minuten verbranden: vermijd middagzon op open kammen, bedek alle huid, SPF 50+, omsluitende zonnebril."],
+ uvAlt:"UV neemt per 1.000 m hoogte met ongeveer 10 % toe en verse sneeuw weerkaatst tot 80 %, dus op hoge toppen kan het sterker zijn dan verwacht.",uvAlert:n=>`Zeer sterke UV (index ${n}): bedek je huid, SPF 50+ en zonnebril; op sneeuw dreigt sneeuwblindheid.`,
+ spk:"Voorlezen",autoSpk:"Nieuwe waarschuwingen automatisch voorlezen",noVoice:"Op deze telefoon is geen stem voor deze taal geïnstalleerd. Voeg er een toe in de instellingen (Toegankelijkheid → Gesproken materiaal / Tekst-naar-spraak).",noTTS:"Deze browser kan niet voorlezen."}};
+for(const L in XL)T[L]=XL[L];
+Object.assign(LOC,{es:"es-ES",de:"de-DE",nl:"nl-NL"});
+
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let LANG=store.get("tmg_lang")||(/^ja/i.test(navigator.language)?"ja":/^zh/i.test(navigator.language)?"zh":"en");
+let LANG=store.get("tmg_lang")||(((navigator.language||"en").slice(0,2).toLowerCase())||"en");
 if(!T[LANG])LANG="en";
 function t(k,...a){let v=T[LANG][k];if(v==null)v=T.en[k];if(v==null)return k;return typeof v==="function"?v(...a):v}
 
+
+const OSMT={
+en:{osmBtn:q=>`Search all mountains in Taiwan for “${q}”`,osmBusy:"Searching OpenStreetMap…",osmNone:q=>`No mountain or hill named “${q}” found in Taiwan.`,osmErr:"Couldn't reach OpenStreetMap. Try again when you have signal.",osmFound:n=>`${n} mountains found in Taiwan, nearest first`,away:k=>`${k} km away`,noEle:"height unknown"},
+zh:{osmBtn:q=>`搜尋全台灣名為「${q}」的山`,osmBusy:"正在搜尋 OpenStreetMap…",osmNone:q=>`台灣找不到名為「${q}」的山或丘陵。`,osmErr:"無法連線 OpenStreetMap，請在有訊號時再試。",osmFound:n=>`在台灣找到 ${n} 座，由近到遠排列`,away:k=>`距離 ${k} 公里`,noEle:"高度不明"},
+ja:{osmBtn:q=>`台湾全域で「${q}」という山を検索`,osmBusy:"OpenStreetMap を検索中…",osmNone:q=>`台湾で「${q}」という山や丘は見つかりませんでした。`,osmErr:"OpenStreetMap に接続できません。電波のある所で再試行を。",osmFound:n=>`台湾で ${n} 件、近い順`,away:k=>`${k} km 先`,noEle:"標高不明"},
+es:{osmBtn:q=>`Buscar en todo Taiwán montañas llamadas “${q}”`,osmBusy:"Buscando en OpenStreetMap…",osmNone:q=>`No se encontró ninguna montaña o colina llamada “${q}” en Taiwán.`,osmErr:"No se pudo conectar con OpenStreetMap. Inténtalo de nuevo con cobertura.",osmFound:n=>`${n} montañas encontradas en Taiwán, la más cercana primero`,away:k=>`a ${k} km`,noEle:"altura desconocida"},
+de:{osmBtn:q=>`In ganz Taiwan nach Bergen „${q}“ suchen`,osmBusy:"OpenStreetMap wird durchsucht…",osmNone:q=>`Kein Berg oder Hügel namens „${q}“ in Taiwan gefunden.`,osmErr:"OpenStreetMap nicht erreichbar. Bei Empfang erneut versuchen.",osmFound:n=>`${n} Berge in Taiwan gefunden, der nächste zuerst`,away:k=>`${k} km entfernt`,noEle:"Höhe unbekannt"},
+nl:{osmBtn:q=>`In heel Taiwan zoeken naar bergen ‘${q}’`,osmBusy:"OpenStreetMap doorzoeken…",osmNone:q=>`Geen berg of heuvel met de naam ‘${q}’ gevonden in Taiwan.`,osmErr:"OpenStreetMap niet bereikbaar. Probeer het opnieuw als je bereik hebt.",osmFound:n=>`${n} bergen gevonden in Taiwan, dichtstbijzijnde eerst`,away:k=>`${k} km verderop`,noEle:"hoogte onbekend"}};
+for(const L in OSMT)Object.assign(T[L],OSMT[L]);
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -393,7 +588,7 @@ let gps=null,gpsInfo=[0,null],last=null,follow=true,gpsAt=null;
 const BUILTIN=[["玉山","Jade Mountain (Yushan)",23.4700,120.9573,3952],["雪山","Xueshan",24.3833,121.2317,3886],["秀姑巒山","Xiuguluan",23.4980,121.0590,3825],["南湖大山","Nanhu",24.3614,121.4389,3742],
  ["奇萊主山","Qilai",24.0870,121.3240,3560],["大霸尖山","Dabajian",24.4594,121.2580,3492],["合歡山","Hehuan",24.1427,121.2729,3417],["北大武山","Beidawu",22.6267,120.7578,3092]];
 let ALL=BUILTIN.map(p=>({n:p[0],en:p[1],ja:"",lat:p[2],lon:p[3],h:p[4]})),shown=[];
-const pname=p=>LANG==="ja"?(p.ja||p.n):LANG==="en"&&p.en?p.n+" · "+p.en:p.n;
+const pname=p=>LANG==="ja"?(p.ja||p.n):LANG!=="zh"&&p.en?p.n+" · "+p.en:p.n;
 const layer=L.layerGroup().addTo(map);
 function goPeak(p){follow=false;map.setView([p.lat,p.lon],13);pick.setLatLng([p.lat,p.lon]).addTo(map);load(p.lat,p.lon,{p},null,p.h)}
 function drawPeaks(){
@@ -408,9 +603,10 @@ function listPeaks(){
   shown=q?ALL.filter(p=>[p.n,p.en,p.ja].some(x=>x&&x.toLowerCase().includes(q))):ALL.slice(0,10);
   $("ptitle").textContent=q?t("results"):t("top10");
   $("phint").textContent=q?t("phMatch",shown.length,ALL.length):t("phTop",ALL.length);
-  $("peaks").innerHTML=shown.length?shown.map((p,i)=>{const sub=LANG==="en"?p.en:LANG==="ja"&&p.ja?p.n:"";
+  $("peaks").innerHTML=shown.length?shown.map((p,i)=>{const sub=LANG==="ja"?(p.ja?p.n:""):LANG!=="zh"?p.en:"";
     return `<button data-i="${i}"><span class="r">${ALL.indexOf(p)+1}</span><span class="n">${esc(LANG==="ja"?(p.ja||p.n):p.n)}${sub?`<small>${esc(sub)}</small>`:""}</span><span class="h">${p.h} m</span></button>`}).join("")
     :`<p class="note" style="padding:12px">${esc(t("noMatch",q))}</p>`;
+  if(typeof osmBox==="function")osmBox(q&&q===osmQ?"done":"btn");
 }
 const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"];
 async function fetchPeaks(force){
@@ -435,6 +631,44 @@ async function fetchPeaks(force){
   say("psrc",c?"psFailS":"psFailB");
 }
 $("q").addEventListener("input",listPeaks);
+/* ---- search every mountain / hill in Taiwan on OpenStreetMap ---- */
+let osmRes=[],osmQ="";
+function here(){return gps?[gps[0],gps[1]]:last?[last.lat,last.lon]:null}
+function osmBox(state){
+  const q=$("q").value.trim(),el=$("osmBox");
+  if(!q){el.innerHTML="";return}
+  if(state==="busy"){el.innerHTML=`<p class="note">${esc(t("osmBusy"))}</p>`;return}
+  if(osmQ===q&&state!=="btn"){
+    if(state==="err"){el.innerHTML=`<p class="note">${esc(t("osmErr"))}</p><button id="osmGo">${esc(t("osmBtn",q))}</button>`;return}
+    if(!osmRes.length){el.innerHTML=`<p class="note">${esc(t("osmNone",q))}</p>`;return}
+    el.innerHTML=`<p class="note" style="margin:0 0 6px">${esc(t("osmFound",osmRes.length))}</p><div class="plist">`+osmRes.map((p,i)=>
+      `<button data-o="${i}"><span class="r">${i+1}</span><span class="n">${esc(p.n)}${p.en&&LANG!=="zh"?`<small>${esc(p.en)}</small>`:""}<small>${p.d!=null?esc(t("away",p.d<10?p.d.toFixed(1):Math.round(p.d))):""}</small></span><span class="h">${p.h?p.h+" m":esc(t("noEle"))}</span></button>`).join("")+`</div>`;
+    return}
+  el.innerHTML=`<button id="osmGo" style="width:100%;text-align:left">${esc(t("osmBtn",q))}</button>`;
+}
+async function osmSearch(){
+  const q=$("q").value.trim().replace(/["\\]/g,"");if(!q)return;
+  osmQ=q;osmBox("busy");
+  const rx=q.replace(/[.*+?^${}()|[\]]/g,"\\\\$&"),bb="(21.8,119.9,25.4,122.1)";
+  const qy=`[out:json][timeout:25];(node["natural"~"^(peak|hill|volcano)$"]["name"~"${rx}",i]${bb};node["natural"~"^(peak|hill|volcano)$"]["name:en"~"${rx}",i]${bb};node["natural"~"^(peak|hill|volcano)$"]["alt_name"~"${rx}",i]${bb};);out body 60;`;
+  for(const s of OVERPASS){
+    try{const r=await fetch(s+"?data="+encodeURIComponent(qy));if(!r.ok)continue;const d=await r.json(),me=here(),out=[];
+      for(const e of d.elements||[]){const g=e.tags||{},h=Math.round(parseFloat(String(g.ele||"").replace(",",".")))||0;
+        out.push({n:String(g.name||g["name:zh"]||g["name:en"]||q),en:String(g["name:en"]||""),ja:String(g["name:ja"]||""),lat:e.lat,lon:e.lon,h,d:me?hav(me,[e.lat,e.lon])/1000:null})}
+      out.sort((a,b)=>a.d!=null&&b.d!=null?a.d-b.d:b.h-a.h);osmRes=out;osmBox("done");
+      return;
+    }catch(e){}
+  }
+  osmRes=[];osmBox("err");
+}
+$("osmBox").addEventListener("click",e=>{
+  if(e.target.closest("#osmGo")){osmSearch();return}
+  const b=e.target.closest("button[data-o]");if(!b)return;const p=osmRes[b.dataset.o];
+  follow=false;map.setView([p.lat,p.lon],14);pick.setLatLng([p.lat,p.lon]).addTo(map);
+  load(p.lat,p.lon,{p:Object.assign({},p,{h:p.h||"?"})},null,p.h||null);window.scrollTo({top:0,behavior:"smooth"});
+});
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const q=$("q").value.trim();if(q&&!shown.length)osmSearch();else if(q)osmBox("btn")}});
+
 $("reloadPeaks").addEventListener("click",()=>fetchPeaks(true));
 $("peaks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;goPeak(shown[b.dataset.i]);window.scrollTo({top:0,behavior:"smooth"})});
 map.on("click",e=>{follow=false;pick.setLatLng(e.latlng).addTo(map);load(e.latlng.lat,e.latlng.lng,{k:"selected"},null)});
@@ -642,7 +876,7 @@ function renderCwa(){
       const k=ph+(i.significance||"");const g=groups[k]=groups[k]||{ph,sig:i.significance||"",c:[],end:null};g.c.push(loc.locationName);
       const e=tw(h.validTime&&h.validTime.endTime);if(e&&(!g.end||e>g.end))g.end=e;}
   }
-  const name=g=>LANG==="en"&&T.en.phen[g.ph]?`${T.en.phen[g.ph]} ${T.en.sig[g.sig]||""} (${g.ph}${g.sig})`:g.ph+g.sig;
+  const name=g=>{const P=T[LANG].phen,S=T[LANG].sig||{};return P&&P[g.ph]?`${P[g.ph]} ${S[g.sig]||""} (${g.ph}${g.sig})`:g.ph+g.sig};
   const gs=Object.values(groups);
   $("cwaWarn").innerHTML=gs.length?gs.map(g=>`<div><b>${esc(name(g))}</b>${g.end?esc(t("until",fmt(g.end))):""}<br>${esc(g.c.join("、"))}</div>`).join("")
     :`<div class="ok">${esc(t("noWarn"))}</div>`;
@@ -823,7 +1057,7 @@ async function loadSky(){
     stars.sort((a,b)=>b.mag-a.mag);
     const lines=[];for(const f of ln.features||[])for(const seg of (f.geometry&&f.geometry.coordinates)||[])lines.push(seg.map(lonlat));
     const cons=[];for(const f of cs.features||[]){const id=String(f.id||"").slice(0,3),p=f.properties||{};
-      if(!f.geometry)continue;cons.push({id,e:lonlat(f.geometry.coordinates),rank:+p.rank||3,en:p.en||p.name||id})}
+      if(!f.geometry)continue;cons.push({id,e:lonlat(f.geometry.coordinates),rank:+p.rank||3,en:p.en||p.name||id,la:p.name||id,es:p.es,de:p.de,nl:p.nl})}
     SKY={stars,lines,cons,navN};return SKY;
   })();
   try{return await skyLoading}catch(e){skyLoading=null;throw e}
@@ -845,7 +1079,7 @@ function skyCompute(){
 }
 const bodyName=k=>k==="sun"?t("sunN"):k==="moon"?t("moonN2"):t("pl")[k];
 const starName=s=>LANG==="zh"&&s.zh?s.zh:LANG==="ja"&&s.ja?s.ja:s.en;
-const conName=c=>LANG==="zh"&&CON[c.id]?CON[c.id][0]:LANG==="ja"&&CON[c.id]?CON[c.id][1]:c.en;
+const conName=c=>LANG==="zh"&&CON[c.id]?CON[c.id][0]:LANG==="ja"&&CON[c.id]?CON[c.id][1]:LANG==="en"?c.en:(c[LANG]||c.la||c.en);
 const starCol=bv=>bv<0?"#aabfff":bv<0.3?"#cad7ff":bv<0.6?"#f8f7ff":bv<1.0?"#fff1dd":bv<1.4?"#ffd2a1":"#ffb56c";
 const dm=x=>{const a=Math.abs(x),d=Math.floor(a),m=Math.round((a-d)*60);return m===60?`${d+1}°00′`:`${d}°${String(m).padStart(2,"0")}′`};
 const ns=x=>(x>=0?"N ":"S ")+dm(x);
@@ -1013,16 +1247,26 @@ setInterval(()=>{if(sky.open&&sky.mode==="chart")skyRefresh()},30000);
 
 /* ================= Text-to-speech ================= */
 const SPK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
-const SPK_LANG={zh:"zh-TW",en:"en-GB",ja:"ja-JP"};
+const SPK_LANG={zh:"zh-TW",en:"en-GB",ja:"ja-JP",es:"es-ES",de:"de-DE",nl:"nl-NL"};
 // built-in pronunciation fixes; your say_instead/<lang>.txt on the website overrides these
 const SAY_BUILTIN={
  en:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["CWA","C W A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["SPF","S P F"],["RA ","R A "]],
  zh:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["SPF","S P F"],["航用星","航用星"]],
- ja:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["SPF","S P F"]]};
+ ja:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["SPF","S P F"]],
+ es:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["CWA","C W A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["FPS","F P S"],["n.º","número"]],
+ de:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["CWA","C W A"],["GPS","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["LSF","L S F"],["Nr.","Nummer"],["Dekl.","Deklination"],["Std.","Stunden"],["Min.","Minuten"],["inkl.","inklusive"],["z. B.","zum Beispiel"],["Uhr","Uhr"]],
+ nl:[["AQI","A Q I"],["UV","U V"],["SHA","S H A"],["CWA","C W A"],["GPS","G P S"],["Gps","G P S"],["gps","G P S"],["PM2.5","P M 2.5"],["PM10","P M 10"],["GPX","G P X"],["SPF","S P F"],["nr.","nummer"],["Decl.","declinatie"],["incl.","inclusief"],["bijv.","bijvoorbeeld"]]};
 const UNITS={
  en:[[/≈/g,"about "],[/(^|[\s(])-(\d)/g,"$1minus $2"],[/\b(NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|N|E|S|W)\b/g,m=>({N:"north",E:"east",S:"south",W:"west",NE:"northeast",SE:"southeast",SW:"southwest",NW:"northwest",NNE:"north-northeast",ENE:"east-northeast",ESE:"east-southeast",SSE:"south-southeast",SSW:"south-southwest",WSW:"west-southwest",WNW:"west-northwest",NNW:"north-northwest"})[m]],[/km\/h/g," kilometres per hour"],[/°C/g," degrees"],[/hPa/g," hectopascals"],[/µg\/m³/g," micrograms per cubic metre"],[/\bppb\b/g," parts per billion"],[/\bppm\b/g," parts per million"],[/(\d)\s?min\b/g,"$1 minutes"],[/(\d)\s?mm\b/g,"$1 millimetres"],[/(\d)\s?km\b/g,"$1 kilometres"],[/(\d)\s?m\b/g,"$1 metres"],[/±/g,"plus or minus "],[/°/g," degrees "],[/′/g," minutes"],[/(\d)\s?[–-]\s?(\d)/g,"$1 to $2"],[/\bh\b/g,"hours"]],
  zh:[[/≈/g,"約"],[/(^|[\s(（])-(\d)/g,"$1負$2"],[/km\/h/g,"公里每小時"],[/°C/g,"度"],[/hPa/g,"百帕"],[/µg\/m³/g,"微克每立方公尺"],[/(\d)\s?mm\b/g,"$1毫米"],[/(\d)\s?km\b/g,"$1公里"],[/(\d)\s?m\b/g,"$1公尺"],[/±/g,"正負"],[/°/g,"度"],[/′/g,"分"],[/(\d)\s?[–-]\s?(\d)/g,"$1至$2"]],
+ es:[[/≈/g,"aproximadamente "],[/(^|[\s(])-(\d)/g,"$1menos $2"],[/km\/h/g," kilómetros por hora"],[/°C/g," grados"],[/hPa/g," hectopascales"],[/µg\/m³/g," microgramos por metro cúbico"],[/\bppb\b/g," partes por mil millones"],[/\bppm\b/g," partes por millón"],[/(\d)\s?min\b/g,"$1 minutos"],[/(\d)\s?mm\b/g,"$1 milímetros"],[/(\d)\s?km\b/g,"$1 kilómetros"],[/(\d)\s?m\b/g,"$1 metros"],[/±/g,"más o menos "],[/°/g," grados "],[/′/g," minutos"],[/(\d)\s?[–-]\s?(\d)/g,"$1 a $2"],[/(\d)\s?h\b/g,"$1 horas"]],
+ de:[[/≈/g,"etwa "],[/(^|[\s(])-(\d)/g,"$1minus $2"],[/km\/h/g," Kilometer pro Stunde"],[/°C/g," Grad"],[/hPa/g," Hektopascal"],[/µg\/m³/g," Mikrogramm pro Kubikmeter"],[/\bppb\b/g," Teile pro Milliarde"],[/\bppm\b/g," Teile pro Million"],[/(\d)\s?mm\b/g,"$1 Millimeter"],[/(\d)\s?km\b/g,"$1 Kilometer"],[/(\d)\s?m\b/g,"$1 Meter"],[/±/g,"plus minus "],[/°/g," Grad "],[/′/g," Minuten"],[/(\d)\s?[–-]\s?(\d)/g,"$1 bis $2"]],
+ nl:[[/≈/g,"ongeveer "],[/(^|[\s(])-(\d)/g,"$1min $2"],[/km\/h/g," kilometer per uur"],[/°C/g," graden"],[/hPa/g," hectopascal"],[/µg\/m³/g," microgram per kubieke meter"],[/\bppb\b/g," deeltjes per miljard"],[/\bppm\b/g," deeltjes per miljoen"],[/(\d)\s?min\b/g,"$1 minuten"],[/(\d)\s?mm\b/g,"$1 millimeter"],[/(\d)\s?km\b/g,"$1 kilometer"],[/(\d)\s?m\b/g,"$1 meter"],[/±/g,"plus of min "],[/°/g," graden "],[/′/g," minuten"],[/(\d)\s?[–-]\s?(\d)/g,"$1 tot $2"]],
  ja:[[/≈/g,"約"],[/(^|[\s(（])-(\d)/g,"$1マイナス$2"],[/km\/h/g,"キロメートル毎時"],[/°C/g,"度"],[/hPa/g,"ヘクトパスカル"],[/µg\/m³/g,"マイクログラム毎立方メートル"],[/(\d)\s?mm\b/g,"$1ミリ"],[/(\d)\s?km\b/g,"$1キロメートル"],[/(\d)\s?m\b/g,"$1メートル"],[/±/g,"プラスマイナス"],[/°/g,"度"],[/′/g,"分"],[/(\d)\s?[–-]\s?(\d)/g,"$1から$2"]]};
+const DIRFULL={
+ es:["norte","nornoreste","noreste","estenoreste","este","estesureste","sureste","sursureste","sur","sursuroeste","suroeste","oestesuroeste","oeste","oestenoroeste","noroeste","nornoroeste"],
+ de:["Nord","Nordnordost","Nordost","Ostnordost","Ost","Ostsüdost","Südost","Südsüdost","Süd","Südsüdwest","Südwest","Westsüdwest","West","Westnordwest","Nordwest","Nordnordwest"],
+ nl:["noord","noordnoordoost","noordoost","oostnoordoost","oost","oostzuidoost","zuidoost","zuidzuidoost","zuid","zuidzuidwest","zuidwest","westzuidwest","west","westnoordwest","noordwest","noordnoordwest"]};
 const sayFile={};
 async function loadSayFile(l){
   if(sayFile[l])return sayFile[l];sayFile[l]=[];
@@ -1034,9 +1278,12 @@ async function loadSayFile(l){
 function prepSpeech(txt,l){
   let s=String(txt).replace(/[₀-₉]/g,c=>String(c.charCodeAt(0)-8320));
   for(const [a,b] of (sayFile[l]||[]).concat(SAY_BUILTIN[l]||[]))s=s.split(a).join(b);
+  if(DIRFULL[l]){const ab=T[l].dirs,map={};ab.forEach((a,i)=>map[a]=DIRFULL[l][i]);const keys=[...ab].sort((a,b)=>b.length-a.length);
+    s=s.replace(new RegExp("(^|[^\\p{L}])("+keys.join("|")+")(?![\\p{L}\\d])","gu"),(m,p,a)=>p+map[a])}
+  if(l==="es"||l==="de"||l==="nl")s=s.replace(/(\d)\.(\d{3})(?!\d)/g,"$1$2").replace(/(\d)\.(\d)/g,"$1,$2");
   for(const [re,b] of UNITS[l]||[])s=s.replace(re,b);
-  const p=l==="en"?". ":"。";
-  return s.replace(/\s*·\s*/g,l==="en"?", ":"，").replace(/\n+/g,p).replace(/●/g,"").replace(/\s{2,}/g," ").trim();
+  const cjk=l==="zh"||l==="ja",p=cjk?"。":". ";
+  return s.replace(/\s*·\s*/g,cjk?"，":", ").replace(/\n+/g,p).replace(/●/g,"").replace(/\s{2,}/g," ").trim();
 }
 function pickVoice(l){
   const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[],tag=SPK_LANG[l].toLowerCase(),pre=tag.slice(0,2);
@@ -1055,7 +1302,7 @@ async function speak(text,btn){
   const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
   setSpk(btn||null);
-  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=l==="en"?1:0.95;
+  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=(l==="zh"||l==="ja")?0.95:1;
     if(i===parts.length-1){u.onend=()=>setSpk(null);u.onerror=()=>setSpk(null)}ss.speak(u)});
 }
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
@@ -1087,7 +1334,7 @@ function speakNewAlerts(force){
 function markAlertsSpoken(){document.querySelectorAll("#alerts > div:not(.ok)").forEach(d=>spoken.add(d.textContent))}
 /* ================= Language ================= */
 function applyLang(){
-  document.documentElement.lang={zh:"zh-Hant",en:"en",ja:"ja"}[LANG];
+  document.documentElement.lang={zh:"zh-Hant",en:"en",ja:"ja",es:"es",de:"de",nl:"nl"}[LANG];
   document.title=t("app");
   document.querySelectorAll("[data-i]").forEach(el=>{if(el.closest(".plist"))return;el.textContent=t(el.dataset.i)});
   document.querySelectorAll("[data-h]").forEach(el=>{el.innerHTML=t(el.dataset.h)});
