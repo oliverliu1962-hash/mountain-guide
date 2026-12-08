@@ -117,6 +117,7 @@ a{color:inherit}
 
   <h2 data-i="hSky">Sky</h2>
   <div class="grid" id="sky"></div>
+  <div class="prow"><button id="skyOpen" data-i="skyBtn" style="background:#0b1830;color:#ffe08a;border-color:#0b1830;font-weight:600">★ Open star finder</button></div>
 
   <style>
   .plist{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
@@ -143,6 +144,47 @@ a{color:inherit}
   <h2 data-i="hEmerg">Emergency</h2>
   <p data-h="emerg"></p>
   <p class="note" data-i="dataNote"></p>
+</div>
+
+<style>
+#skyv{position:fixed;inset:0;z-index:5000;background:#050b1a;color:#dfe8ff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#skyv[hidden]{display:none}
+#skyv .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:rgba(5,11,26,.92)}
+#skyv button{background:#0f1d3a;color:#dfe8ff;border:1px solid #243a66;min-height:40px;padding:0 10px;font-size:14px}
+#skyv button[aria-pressed=true]{background:#ffe08a;color:#10223a;border-color:#ffe08a;font-weight:600}
+#skyv .ttl{font-weight:600;font-size:16px;margin-right:auto}
+#skyv .seg2{display:flex;border-radius:10px;overflow:hidden}#skyv .seg2 button{border-radius:0}
+#skyTime{font-size:12px;color:#8fa3c7;padding:0 10px 4px;background:rgba(5,11,26,.92)}
+#skyc{flex:1;width:100%;min-height:0;display:block;touch-action:manipulation}
+#skyInfo{padding:10px 12px;font-size:14px;line-height:1.45;background:rgba(5,11,26,.95);min-height:64px}
+#skyInfo span{color:#8fa3c7;font-size:13px}
+#skyNav{font-size:11px;color:#6f84aa;padding:0 12px 8px;background:rgba(5,11,26,.95)}
+#skyList{position:absolute;left:8px;right:8px;top:104px;bottom:150px;overflow:auto;background:rgba(8,16,36,.97);border:1px solid #243a66;border-radius:12px;padding:4px}
+#skyList button{display:flex;width:100%;gap:8px;border:0;border-bottom:1px solid #1b2b4d;border-radius:0;background:none;text-align:left;align-items:center}
+#skyList .nv{width:2.2em;color:#ffe08a;text-align:right;flex:none}#skyList .nn{flex:1}#skyList .aa{width:4.6em;text-align:right;color:#8fa3c7;flex:none}
+#skyList p{padding:12px;margin:0}
+#skyv.red,#skyv.red .bar,#skyv.red #skyTime,#skyv.red #skyInfo,#skyv.red #skyNav{background:#000;color:#ff4a3d}
+#skyv.red button{background:#120000;color:#ff4a3d;border-color:#4a0b07}
+#skyv.red button[aria-pressed=true]{background:#5a0f0a;color:#ff8a80;border-color:#7a140e}
+#skyv.red #skyInfo span,#skyv.red #skyNav,#skyv.red #skyTime{color:#b3261e}
+#skyv.red #skyList{background:#050000;border-color:#4a0b07}#skyv.red #skyList .nv,#skyv.red #skyList .aa{color:#b3261e}
+</style>
+<div id="skyv" hidden>
+  <div class="bar">
+    <span class="ttl" data-i="skyTitle">Star finder</span>
+    <button id="skyClose" data-i="closeBtn">Close</button>
+  </div>
+  <div class="bar">
+    <div class="seg2" id="skyMode"><button data-m="chart" data-i="modeChart">Sky chart</button><button data-m="phone" data-i="modePhone">Point phone</button></div>
+    <button id="skyRed" data-i="redBtn">Red light</button>
+    <button id="skyListBtn" data-i="listBtn">Visible stars</button>
+    <span class="seg2" id="skyT"><button data-d="-1">−1 h</button><button data-d="0" data-i="now">Now</button><button data-d="1">+1 h</button></span>
+  </div>
+  <div id="skyTime"></div>
+  <canvas id="skyc"></canvas>
+  <div id="skyList" hidden></div>
+  <div id="skyInfo"></div>
+  <div id="skyNav"></div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -571,6 +613,312 @@ $("offSave").addEventListener("click",async()=>{
 $("offDel").addEventListener("click",async()=>{try{await caches.delete("tmg-tiles")}catch(e){}offInfo("deleted")});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 
+/* ---- astronomy core (shared by app and tests) ---- */
+const D2R=Math.PI/180,R2D=180/Math.PI;
+const jdOf=ms=>ms/864e5+2440587.5;
+const v3=(ra,dec)=>[Math.cos(dec)*Math.cos(ra),Math.cos(dec)*Math.sin(ra),Math.sin(dec)];
+const mul=(M,v)=>[M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];
+function precM(jd){ // IAU 1976 precession, J2000 -> date
+  const T=(jd-2451545)/36525,as=D2R/3600;
+  const ze=(2306.2181*T+0.30188*T*T+0.017998*T**3)*as,z=(2306.2181*T+1.09468*T*T+0.018203*T**3)*as,th=(2004.3109*T-0.42665*T*T-0.041833*T**3)*as;
+  const cz=Math.cos(ze),sz=Math.sin(ze),cZ=Math.cos(z),sZ=Math.sin(z),ct=Math.cos(th),st=Math.sin(th);
+  return [[cz*ct*cZ-sz*sZ,-sz*ct*cZ-cz*sZ,-st*cZ],[cz*ct*sZ+sz*cZ,-sz*ct*sZ+cz*cZ,-st*sZ],[cz*st,-sz*st,ct]];
+}
+const gmstDeg=jd=>{const d=jd-2451545,T=d/36525;return ((280.46061837+360.98564736629*d+0.000387933*T*T-T**3/38710000)%360+360)%360};
+function toENU(e,lst,lat){ // equatorial-of-date unit vector -> East, North, Up
+  const c=Math.cos(lst),s=Math.sin(lst),x=e[0]*c+e[1]*s,y=-e[0]*s+e[1]*c,sl=Math.sin(lat),cl=Math.cos(lat);
+  return [y,-sl*x+cl*e[2],cl*x+sl*e[2]];
+}
+const altAz=v=>[Math.asin(Math.max(-1,Math.min(1,v[2])))*R2D,((Math.atan2(v[0],v[1])*R2D)+360)%360];
+const radec=e=>[((Math.atan2(e[1],e[0])*R2D)+360)%360,Math.asin(e[2])*R2D];
+function sunEq(jd){
+  const n=jd-2451545,L=280.460+0.9856474*n,g=(357.528+0.9856003*n)*D2R,lam=(L+1.915*Math.sin(g)+0.020*Math.sin(2*g))*D2R,eps=(23.439-4e-7*n)*D2R;
+  return [Math.cos(lam),Math.cos(eps)*Math.sin(lam),Math.sin(eps)*Math.sin(lam)];
+}
+function moonEq(jd){ // low-precision Moon (Astronomical Almanac), ~0.3 deg
+  const T=(jd-2451545)/36525,S=x=>Math.sin(x*D2R),C=x=>Math.cos(x*D2R);
+  const lam=218.32+481267.881*T+6.29*S(135.0+477198.87*T)-1.27*S(259.3-413335.36*T)+0.66*S(235.7+890534.22*T)+0.21*S(269.9+954397.74*T)-0.19*S(357.5+35999.05*T)-0.11*S(186.5+966404.03*T);
+  const bet=5.13*S(93.3+483202.02*T)+0.28*S(228.2+960400.89*T)-0.28*S(318.3+6003.15*T)-0.17*S(217.6-407332.21*T);
+  const par=0.9508+0.0518*C(134.9+477198.85*T)+0.0095*C(259.2-413335.38*T)+0.0078*C(235.7+890534.23*T)+0.0028*C(269.9+954397.70*T);
+  const eps=(23.439-0.0130*T)*D2R,l=lam*D2R,b=bet*D2R;
+  return {e:[Math.cos(b)*Math.cos(l),Math.cos(eps)*Math.cos(b)*Math.sin(l)-Math.sin(eps)*Math.sin(b),Math.sin(eps)*Math.cos(b)*Math.sin(l)+Math.cos(eps)*Math.sin(b)],par};
+}
+// JPL approximate Keplerian elements (1800-2050): a,e,I,L,peri,node + rates per century
+const PL={
+ mercury:[0.38709927,0.20563593,7.00497902,252.25032350,77.45779628,48.33076593, 0.00000037,0.00001906,-0.00594749,149472.67411175,0.16047689,-0.12534081],
+ venus:  [0.72333566,0.00677672,3.39467605,181.97909950,131.60246718,76.67984255, 0.00000390,-0.00004107,-0.00078890,58517.81538729,0.00268329,-0.27769418],
+ earth:  [1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0, 0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0],
+ mars:   [1.52371034,0.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891, 0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343],
+ jupiter:[5.20288700,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909, -0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106],
+ saturn: [9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448, -0.00125060,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794]};
+function helio(k,T){
+  const p=PL[k],a=p[0]+p[6]*T,e=p[1]+p[7]*T,I=(p[2]+p[8]*T)*D2R,L=p[3]+p[9]*T,w1=p[4]+p[10]*T,N=(p[5]+p[11]*T)*D2R;
+  let M=((L-w1)%360+540)%360-180;M*=D2R;const w=(w1*D2R)-N;
+  let E=M+e*Math.sin(M);for(let i=0;i<8;i++)E-= (E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+  const x=a*(Math.cos(E)-e),y=a*Math.sqrt(1-e*e)*Math.sin(E),cw=Math.cos(w),sw=Math.sin(w),cN=Math.cos(N),sN=Math.sin(N),cI=Math.cos(I),sI=Math.sin(I);
+  return [(cw*cN-sw*sN*cI)*x+(-sw*cN-cw*sN*cI)*y,(cw*sN+sw*cN*cI)*x+(-sw*sN+cw*cN*cI)*y,(sw*sI)*x+(cw*sI)*y];
+}
+function planetEq(k,jd,P){ // returns equatorial-of-date unit vector and distance (AU)
+  const T=(jd-2451545)/36525,p=helio(k,T),ea=helio("earth",T),g=[p[0]-ea[0],p[1]-ea[1],p[2]-ea[2]],eps=23.43928*D2R;
+  const q=[g[0],g[1]*Math.cos(eps)-g[2]*Math.sin(eps),g[1]*Math.sin(eps)+g[2]*Math.cos(eps)],r=Math.hypot(...q);
+  return {e:mul(P,[q[0]/r,q[1]/r,q[2]/r]),dist:r};
+}
+const refr=h=>h>-1.5?1.02/Math.tan((h+10.3/(h+5.11))*D2R)/60:0; // degrees
+
+/* ================= Star finder ================= */
+const SKYT={
+en:{skyBtn:"★ Open star finder",skyTitle:"Star finder",modeChart:"Sky chart",modePhone:"Point phone",redBtn:"Red light",listBtn:"Visible stars",now:"Now",
+ loadingSky:"Loading star catalogue…",skyFail:"Couldn't load the star catalogue. Connect once to download it; after that it works offline.",
+ tapHint:"Tap a star, planet or the Moon for details.",calib:"Hold the phone flat for 2 seconds to calibrate the compass, then raise it towards the sky.",
+ noSensor:"Motion sensors are not available or were not allowed. Use the sky chart instead.",
+ navNo:n=>`Nautical Almanac navigational star No. ${n}`,poleStar:"Pole Star – its altitude ≈ your latitude",
+ altaz:(a,z)=>`Altitude ${a} · Azimuth ${z}`,magn:m=>`magnitude ${m}`,shaDec:(s,d)=>`SHA ${s} · Dec ${d}`,raDec:(r,d)=>`RA ${r} · Dec ${d}`,
+ below:"below the horizon",plType:"planet",cardinal:["N","E","S","W"],sunN:"Sun",moonN2:"Moon",
+ pl:{mercury:"Mercury",venus:"Venus",mars:"Mars",jupiter:"Jupiter",saturn:"Saturn"},
+ skyNote:"Positions are computed for your location and time (Taiwan magnetic declination corrected). Phone compasses can be 5–15° off: use this to identify stars, not to navigate.",
+ visNone:"No bright stars or planets above the horizon at this time.",navFound:n=>`${n} of 58 navigational stars loaded`,closeBtn:"Close"},
+zh:{skyBtn:"★ 開啟星空導覽",skyTitle:"星空導覽",modeChart:"星圖",modePhone:"手機對準天空",redBtn:"紅光模式",listBtn:"可見星表",now:"現在",
+ loadingSky:"正在載入星表…",skyFail:"無法載入星表。請在有網路時開啟一次，之後離線也能使用。",
+ tapHint:"點選恆星、行星或月亮可查看詳細資料。",calib:"請先將手機平放 2 秒校正指北針，再舉向天空。",
+ noSensor:"無法使用動作感測器（或未允許）。請改用星圖。",
+ navNo:n=>`航海天文曆航用星 第 ${n} 號`,poleStar:"北極星——其高度角約等於您的緯度",
+ altaz:(a,z)=>`高度 ${a} · 方位 ${z}`,magn:m=>`星等 ${m}`,shaDec:(s,d)=>`恆星時角 SHA ${s} · 赤緯 ${d}`,raDec:(r,d)=>`赤經 ${r} · 赤緯 ${d}`,
+ below:"在地平線下",plType:"行星",cardinal:["北","東","南","西"],sunN:"太陽",moonN2:"月亮",
+ pl:{mercury:"水星",venus:"金星",mars:"火星",jupiter:"木星",saturn:"土星"},
+ skyNote:"位置依您的所在地與時間計算（已修正台灣磁偏角）。手機指北針可能偏差 5–15°，適合認星，不可用於導航。",
+ visNone:"目前地平線上沒有明亮恆星或行星。",navFound:n=>`已載入 58 顆航用星中的 ${n} 顆`,closeBtn:"關閉"},
+ja:{skyBtn:"★ 星空ガイドを開く",skyTitle:"星空ガイド",modeChart:"星図",modePhone:"スマホを空に向ける",redBtn:"赤色ライト",listBtn:"見える星",now:"現在",
+ loadingSky:"星表を読み込み中…",skyFail:"星表を読み込めませんでした。一度ネット接続して取得すれば、以後はオフラインでも使えます。",
+ tapHint:"恒星・惑星・月をタップすると詳細を表示します。",calib:"スマホを2秒ほど水平に置いてコンパスを補正し、空に向けてください。",
+ noSensor:"モーションセンサーが使えないか、許可されていません。星図を使ってください。",
+ navNo:n=>`天測暦の航海用恒星 No. ${n}`,poleStar:"北極星：高度はおよそ現在地の緯度に等しい",
+ altaz:(a,z)=>`高度 ${a} · 方位 ${z}`,magn:m=>`${m} 等級`,shaDec:(s,d)=>`恒星時角 SHA ${s} · 赤緯 ${d}`,raDec:(r,d)=>`赤経 ${r} · 赤緯 ${d}`,
+ below:"地平線の下",plType:"惑星",cardinal:["北","東","南","西"],sunN:"太陽",moonN2:"月",
+ pl:{mercury:"水星",venus:"金星",mars:"火星",jupiter:"木星",saturn:"土星"},
+ skyNote:"位置は現在地と時刻から計算（台湾の磁気偏角を補正済み）。スマホのコンパスは5〜15°ずれることがあるため、星の確認用であり航法には使えません。",
+ visNone:"現在、地平線上に明るい星や惑星はありません。",navFound:n=>`航海用恒星58個中 ${n}個を読み込み`,closeBtn:"閉じる"}};
+for(const L in SKYT)Object.assign(T[L],SKYT[L]);
+
+// Nautical Almanac 57 navigational stars (almanac order) + Polaris: [name, 中文, 日本語]
+const NAV=[["Alpheratz","壁宿二","アルフェラッツ"],["Ankaa","火鳥六","アンカー"],["Schedar","王良四","シェダル"],["Diphda","土司空","ディフダ"],["Achernar","水委一","アケルナル"],["Hamal","婁宿三","ハマル"],["Acamar","天園六","アカマル"],["Menkar","天囷一","メンカル"],["Mirfak","天船三","ミルファク"],["Aldebaran","畢宿五","アルデバラン"],["Rigel","參宿七","リゲル"],["Capella","五車二","カペラ"],["Bellatrix","參宿五","ベラトリックス"],["Elnath","五車五","エルナト"],["Alnilam","參宿二","アルニラム"],["Betelgeuse","參宿四","ベテルギウス"],["Canopus","老人星","カノープス"],["Sirius","天狼星","シリウス"],["Adhara","弧矢七","アダーラ"],["Procyon","南河三","プロキオン"],["Pollux","北河三","ポルックス"],["Avior","海石一","アヴィオール"],["Suhail","天記","スハイル"],["Miaplacidus","南船五","ミアプラキドゥス"],["Alphard","星宿一","アルファルド"],["Regulus","軒轅十四","レグルス"],["Dubhe","天樞","ドゥーベ"],["Denebola","五帝座一","デネボラ"],["Gienah","軫宿一","ギェナー"],["Acrux","十字架二","アクルックス"],["Gacrux","十字架一","ガクルックス"],["Alioth","玉衡","アリオト"],["Spica","角宿一","スピカ"],["Alkaid","搖光","アルカイド"],["Hadar","馬腹一","ハダル"],["Menkent","庫樓三","メンケント"],["Arcturus","大角星","アークトゥルス"],["Rigil Kentaurus","南門二","リギル・ケンタウルス"],["Zubenelgenubi","氐宿一","ズベンエルゲヌビ"],["Kochab","北極二","コカブ"],["Alphecca","貫索四","アルフェッカ"],["Antares","心宿二","アンタレス"],["Atria","三角形三","アトリア"],["Sabik","宋","サビク"],["Shaula","尾宿八","シャウラ"],["Rasalhague","候","ラスアルハゲ"],["Eltanin","天棓四","エルタニン"],["Kaus Australis","箕宿三","カウス・アウストラリス"],["Vega","織女星","ベガ"],["Nunki","斗宿四","ヌンキ"],["Altair","牛郎星","アルタイル"],["Peacock","孔雀十一","ピーコック"],["Deneb","天津四","デネブ"],["Enif","危宿三","エニフ"],["Al Na'ir","鶴一","アルナイル"],["Fomalhaut","北落師門","フォーマルハウト"],["Markab","室宿一","マルカブ"]];
+const POLARIS=["Polaris","北極星","ポラリス"];
+const EXTRA={castor:["北河二","カストル"],mimosa:["十字架三","ミモザ"],mizar:["開陽","ミザール"],merak:["天璇","メラク"],phecda:["天璣","フェクダ"],megrez:["天權","メグレズ"],mintaka:["參宿三","ミンタカ"],alnitak:["參宿一","アルニタク"],saiph:["參宿六","サイフ"]};
+const ALIAS={rigilkent:"rigilkentaurus",toliman:"",alnath:"elnath",etamin:"eltanin",benetnasch:"alkaid",mirphak:"mirfak",denebkaitos:"diphda",gemma:"alphecca",alsuhail:"suhail",gienahcorvi:"gienah",alnair:"alnair"};
+const CON={And:["仙女座","アンドロメダ座"],Ant:["唧筒座","ポンプ座"],Aps:["天燕座","ふうちょう座"],Aqr:["寶瓶座","みずがめ座"],Aql:["天鷹座","わし座"],Ara:["天壇座","さいだん座"],Ari:["白羊座","おひつじ座"],Aur:["御夫座","ぎょしゃ座"],Boo:["牧夫座","うしかい座"],Cae:["雕具座","ちょうこくぐ座"],Cam:["鹿豹座","きりん座"],Cnc:["巨蟹座","かに座"],CVn:["獵犬座","りょうけん座"],CMa:["大犬座","おおいぬ座"],CMi:["小犬座","こいぬ座"],Cap:["摩羯座","やぎ座"],Car:["船底座","りゅうこつ座"],Cas:["仙后座","カシオペヤ座"],Cen:["半人馬座","ケンタウルス座"],Cep:["仙王座","ケフェウス座"],Cet:["鯨魚座","くじら座"],Cha:["蝘蜓座","カメレオン座"],Cir:["圓規座","コンパス座"],Col:["天鴿座","はと座"],Com:["后髮座","かみのけ座"],CrA:["南冕座","みなみのかんむり座"],CrB:["北冕座","かんむり座"],Crv:["烏鴉座","からす座"],Crt:["巨爵座","コップ座"],Cru:["南十字座","みなみじゅうじ座"],Cyg:["天鵝座","はくちょう座"],Del:["海豚座","いるか座"],Dor:["劍魚座","かじき座"],Dra:["天龍座","りゅう座"],Equ:["小馬座","こうま座"],Eri:["波江座","エリダヌス座"],For:["天爐座","ろ座"],Gem:["雙子座","ふたご座"],Gru:["天鶴座","つる座"],Her:["武仙座","ヘルクレス座"],Hor:["時鐘座","とけい座"],Hya:["長蛇座","うみへび座"],Hyi:["水蛇座","みずへび座"],Ind:["印第安座","インディアン座"],Lac:["蝎虎座","とかげ座"],Leo:["獅子座","しし座"],LMi:["小獅座","こじし座"],Lep:["天兔座","うさぎ座"],Lib:["天秤座","てんびん座"],Lup:["豺狼座","おおかみ座"],Lyn:["天貓座","やまねこ座"],Lyr:["天琴座","こと座"],Men:["山案座","テーブルさん座"],Mic:["顯微鏡座","けんびきょう座"],Mon:["麒麟座","いっかくじゅう座"],Mus:["蒼蠅座","はえ座"],Nor:["矩尺座","じょうぎ座"],Oct:["南極座","はちぶんぎ座"],Oph:["蛇夫座","へびつかい座"],Ori:["獵戶座","オリオン座"],Pav:["孔雀座","くじゃく座"],Peg:["飛馬座","ペガスス座"],Per:["英仙座","ペルセウス座"],Phe:["鳳凰座","ほうおう座"],Pic:["繪架座","がか座"],Psc:["雙魚座","うお座"],PsA:["南魚座","みなみのうお座"],Pup:["船尾座","とも座"],Pyx:["羅盤座","らしんばん座"],Ret:["網罟座","レチクル座"],Sge:["天箭座","や座"],Sgr:["人馬座","いて座"],Sco:["天蠍座","さそり座"],Scl:["玉夫座","ちょうこくしつ座"],Sct:["盾牌座","たて座"],Ser:["巨蛇座","へび座"],Sex:["六分儀座","ろくぶんぎ座"],Tau:["金牛座","おうし座"],Tel:["望遠鏡座","ぼうえんきょう座"],Tri:["三角座","さんかく座"],TrA:["南三角座","みなみのさんかく座"],Tuc:["杜鵑座","きょしちょう座"],UMa:["大熊座","おおぐま座"],UMi:["小熊座","こぐま座"],Vel:["船帆座","ほ座"],Vir:["室女座","おとめ座"],Vol:["飛魚座","とびうお座"],Vul:["狐狸座","こぎつね座"]};
+const DECL=-4.5; // Taiwan magnetic declination (deg, east positive)
+const SKY_URL="https://cdn.jsdelivr.net/npm/d3-celestial@0.7.35/data/";
+const nrm=s=>String(s||"").toLowerCase().replace(/[^a-z]/g,"");
+let SKY=null,skyLoading=null;
+const sky={open:false,mode:"chart",red:store.get("tmg_red")==="1",off:0,sel:null,list:false,ori:null,offs:null,gotAbs:false,vec:null,raf:0,calc:0,enu:null,bodies:[],P:null};
+
+async function loadSky(){
+  if(SKY)return SKY;if(skyLoading)return skyLoading;
+  skyLoading=(async()=>{
+    const get=f=>fetch(SKY_URL+f).then(r=>{if(!r.ok)throw new Error(f+" "+r.status);return r.json()});
+    const [st,nm,ln,cs]=await Promise.all([get("stars.6.json"),get("starnames.json"),get("constellations.lines.json"),get("constellations.json")]);
+    const P=precM(jdOf(Date.now())),lonlat=c=>mul(P,v3(c[0]*D2R,c[1]*D2R));
+    const navIdx={};NAV.forEach((n,i)=>navIdx[nrm(n[0])]=i);
+    const stars=[];let navN=0;const navSeen={};
+    for(const f of st.features||[]){
+      const m=f.properties&&f.properties.mag;if(m==null||!f.geometry)continue;
+      const c=f.geometry.coordinates,id=f.id,nmo=nm[id]||{},en=nmo.name||"";
+      let k=nrm(en);if(ALIAS[k]!==undefined)k=ALIAS[k];
+      const s={e:lonlat(c),mag:m,bv:(f.properties.bv!=null?+f.properties.bv:0.6),en,nav:-1,zh:"",ja:""};
+      if(k==="polaris"){s.nav=0;s.zh=POLARIS[1];s.ja=POLARIS[2];s.en="Polaris";navN++}
+      else if(k in navIdx&&!navSeen[k]&&!(k==="gienah"&&c[1]>0)){const i=navIdx[k];navSeen[k]=1;s.nav=i+1;s.en=NAV[i][0];s.zh=NAV[i][1];s.ja=NAV[i][2];navN++}
+      else if(EXTRA[k]){s.zh=EXTRA[k][0];s.ja=EXTRA[k][1]}
+      stars.push(s);
+    }
+    stars.sort((a,b)=>b.mag-a.mag);
+    const lines=[];for(const f of ln.features||[])for(const seg of (f.geometry&&f.geometry.coordinates)||[])lines.push(seg.map(lonlat));
+    const cons=[];for(const f of cs.features||[]){const id=String(f.id||"").slice(0,3),p=f.properties||{};
+      if(!f.geometry)continue;cons.push({id,e:lonlat(f.geometry.coordinates),rank:+p.rank||3,en:p.en||p.name||id})}
+    SKY={stars,lines,cons,navN};return SKY;
+  })();
+  try{return await skyLoading}catch(e){skyLoading=null;throw e}
+}
+function skyPos(){return gps?[gps[0],gps[1]]:last?[last.lat,last.lon]:[23.7,121.0]}
+function skyCompute(){
+  if(!SKY)return;
+  const ms=Date.now()+sky.off*3600e3,jd=jdOf(ms),[lat,lon]=skyPos(),lst=(gmstDeg(jd)+lon)*D2R,la=lat*D2R;
+  sky.enu=SKY.stars.map(s=>toENU(s.e,lst,la));
+  sky.lenu=SKY.lines.map(seg=>seg.map(e=>toENU(e,lst,la)));
+  sky.cenu=SKY.cons.map(c=>toENU(c.e,lst,la));
+  const P=precM(jd),b=[];
+  b.push({k:"sun",v:toENU(sunEq(jd),lst,la),r:9,col:"#ffd54a"});
+  const mo=moonEq(jd);let mv=toENU(mo.e,lst,la);const h=Math.asin(mv[2]),par=mo.par*D2R*Math.cos(h); // topocentric altitude
+  if(Math.cos(h)>1e-6){const k=Math.cos(h-par)/Math.cos(h);mv=[mv[0]*k,mv[1]*k,Math.sin(h-par)]}
+  b.push({k:"moon",v:mv,r:8,col:"#f2f2e6"});
+  for(const [k,r,col] of [["venus",4.5,"#fffbe6"],["jupiter",4,"#ffe9c4"],["mars",3.5,"#ff9a6b"],["saturn",3.5,"#f3dca0"],["mercury",3,"#e8e0d0"]])b.push({k,v:toENU(planetEq(k,jd,P).e,lst,la),r,col});
+  sky.bodies=b;sky.calc=Date.now();sky.ms=ms;sky.lat=lat;sky.lon=lon;
+}
+const bodyName=k=>k==="sun"?t("sunN"):k==="moon"?t("moonN2"):t("pl")[k];
+const starName=s=>LANG==="zh"&&s.zh?s.zh:LANG==="ja"&&s.ja?s.ja:s.en;
+const conName=c=>LANG==="zh"&&CON[c.id]?CON[c.id][0]:LANG==="ja"&&CON[c.id]?CON[c.id][1]:c.en;
+const starCol=bv=>bv<0?"#aabfff":bv<0.3?"#cad7ff":bv<0.6?"#f8f7ff":bv<1.0?"#fff1dd":bv<1.4?"#ffd2a1":"#ffb56c";
+const dm=x=>{const a=Math.abs(x),d=Math.floor(a),m=Math.round((a-d)*60);return m===60?`${d+1}°00′`:`${d}°${String(m).padStart(2,"0")}′`};
+const ns=x=>(x>=0?"N ":"S ")+dm(x);
+
+/* ---- projection ---- */
+function skyGeom(){const c=$("skyc"),W=c.clientWidth,H=c.clientHeight;return {W,H,cx:W/2,cy:H/2,R:Math.min(W,H)/2-26,f:(H/2)/Math.tan(30*D2R)}}
+function proj(v,g){
+  if(sky.mode==="chart"){if(v[2]<-0.01)return null;const alt=Math.asin(Math.min(1,v[2])),az=Math.atan2(v[0],v[1]),r=(1-alt/(Math.PI/2))*g.R;return [g.cx-r*Math.sin(az),g.cy-r*Math.cos(az)]}
+  const q=sky.vec;if(!q)return null;const d=v[0]*q.f[0]+v[1]*q.f[1]+v[2]*q.f[2];if(d<0.12)return null;
+  return [g.cx+g.f*(v[0]*q.r[0]+v[1]*q.r[1]+v[2]*q.r[2])/d,g.cy-g.f*(v[0]*q.u[0]+v[1]*q.u[1]+v[2]*q.u[2])/d];
+}
+function enuAt(alt,az){const a=alt*D2R,z=az*D2R;return [Math.cos(a)*Math.sin(z),Math.cos(a)*Math.cos(z),Math.sin(a)]}
+
+/* ---- drawing ---- */
+function skyDraw(){
+  const c=$("skyc");if(!sky.open||!c)return;
+  const dpr=window.devicePixelRatio||1,g=skyGeom();
+  if(c.width!==Math.round(g.W*dpr)||c.height!==Math.round(g.H*dpr)){c.width=Math.round(g.W*dpr);c.height=Math.round(g.H*dpr)}
+  const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);
+  const red=sky.red,lineC=red?"rgba(200,30,20,.45)":"rgba(120,160,255,.38)",txt=red?"#ff4a3d":"#dfe8ff",dim=red?"#9a1e16":"#8fa3c7";
+  x.fillStyle=red?"#000":"#050b1a";x.fillRect(0,0,g.W,g.H);
+  if(!SKY||!sky.enu){x.fillStyle=txt;x.font="15px system-ui";x.textAlign="center";x.fillText(skyLoading?t("loadingSky"):t("skyFail"),g.cx,g.cy);return}
+  if(sky.mode==="phone"&&!sky.vec){x.fillStyle=txt;x.font="15px system-ui";x.textAlign="center";wrapText(x,t("calib"),g.cx,g.cy,g.W-40,20);return}
+  x.lineWidth=1;
+  // horizon + altitude rings / horizon line
+  if(sky.mode==="chart"){
+    x.fillStyle=red?"#0a0000":"#0b1830";x.beginPath();x.arc(g.cx,g.cy,g.R,0,7);x.fill();
+    x.strokeStyle=dim;x.setLineDash([3,5]);for(const a of [30,60]){x.beginPath();x.arc(g.cx,g.cy,g.R*(1-a/90),0,7);x.stroke()}x.setLineDash([]);
+    x.strokeStyle=txt;x.beginPath();x.arc(g.cx,g.cy,g.R,0,7);x.stroke();
+  }else{
+    x.strokeStyle=red?"#7a140e":"#3f8f5f";x.lineWidth=2;x.beginPath();let pen=false;
+    for(let az=0;az<=360;az+=3){const p=proj(enuAt(0,az),g);if(p){pen?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]);pen=true}else pen=false}x.stroke();x.lineWidth=1;
+  }
+  // constellation lines
+  x.strokeStyle=lineC;x.beginPath();
+  for(const seg of sky.lenu){let prev=null;for(const v of seg){const p=proj(v,g);if(p&&prev){x.moveTo(prev[0],prev[1]);x.lineTo(p[0],p[1])}prev=p}}
+  x.stroke();
+  // stars (faint first)
+  const sc=sky.mode==="chart"?Math.max(.8,Math.min(1.4,g.R/170)):1.5,lab=[];
+  for(let i=0;i<SKY.stars.length;i++){const s=SKY.stars[i],p=proj(sky.enu[i],g);if(!p)continue;
+    const r=Math.max(.45,(5.4-s.mag)*.5)*sc;x.fillStyle=red?`rgba(255,60,45,${Math.min(1,.35+(5-s.mag)*.18)})`:starCol(s.bv);
+    x.globalAlpha=sky.enu[i][2]<0?.35:Math.min(1,.45+(6-s.mag)*.14);x.beginPath();x.arc(p[0],p[1],r,0,7);x.fill();
+    if(s.nav>=0||(s.zh&&s.mag<2.6)||(sky.mode==="phone"&&s.mag<1.6&&s.en))lab.push([p,s,r])}
+  x.globalAlpha=1;
+  // constellation names
+  const boxes=[],fs=sky.mode==="chart"?10:13,free=(bx,by,bw,bh)=>{for(const q of boxes)if(bx<q[0]+q[2]&&bx+bw>q[0]&&by<q[1]+q[3]&&by+bh>q[1])return false;boxes.push([bx,by,bw,bh]);return true};
+  for(const b of sky.bodies){const p=proj(b.v,g);if(p)boxes.push([p[0]-b.r,p[1]-10,b.r*2+60,18])}
+  // star names (brightest first, skip if they would overlap)
+  x.textAlign="left";lab.sort((a,b)=>a[1].mag-b[1].mag);
+  for(const [p,s,r] of lab){x.font=(s.nav>=0?"600 ":"")+fs+"px system-ui,'PingFang TC','Hiragino Sans',sans-serif";const n=starName(s),w=x.measureText(n).width;
+    if(!free(p[0]+r+2,p[1]-fs+3,w+2,fs+2))continue;x.fillStyle=s.nav>=0?(red?"#ff6a5c":"#ffe08a"):txt;x.fillText(n,p[0]+r+3,p[1]+4)}
+  // constellation names
+  x.font=(sky.mode==="chart"?"10px":"12px")+" system-ui,'PingFang TC','Hiragino Sans',sans-serif";x.textAlign="center";x.fillStyle=dim;
+  SKY.cons.forEach((cn,i)=>{if(sky.mode==="chart"&&cn.rank>1)return;const p=proj(sky.cenu[i],g);if(!p)return;const n=conName(cn),w=x.measureText(n).width;if(free(p[0]-w/2,p[1]-10,w,12))x.fillText(n,p[0],p[1])});
+  // Sun, Moon, planets
+  x.textAlign="left";
+  for(const b of sky.bodies){const p=proj(b.v,g);if(!p)continue;const r=b.r*(sky.mode==="phone"?1.4:1);
+    x.globalAlpha=b.v[2]<0?.4:1;if(b.k!=="moon"){x.fillStyle=red?"#ff3b30":b.col;x.beginPath();x.arc(p[0],p[1],r,0,7);x.fill()}
+    if(b.k==="moon"){const ph=moonPhase(),wax=ph<.5,k=Math.cos(2*Math.PI*ph);
+      x.fillStyle=red?"#3a0806":"#3a3f4a";x.beginPath();x.arc(p[0],p[1],r,0,7);x.fill();
+      x.fillStyle=red?"#ff3b30":b.col;x.beginPath();x.arc(p[0],p[1],r,-Math.PI/2,Math.PI/2,!wax);
+      x.ellipse(p[0],p[1],r*Math.abs(k)+.01,r,0,Math.PI/2,-Math.PI/2,(wax&&k>0)||(!wax&&k<0));x.fill()}
+    x.globalAlpha=1;x.font="600 12px system-ui,'PingFang TC','Hiragino Sans',sans-serif";x.fillStyle=red?"#ff6a5c":"#fff3c4";x.fillText(bodyName(b.k),p[0]+r+4,p[1]+4)}
+  // cardinal points
+  x.font="700 14px system-ui,'PingFang TC','Hiragino Sans',sans-serif";x.textAlign="center";x.fillStyle=red?"#ff4a3d":"#7ee0a1";
+  t("cardinal").forEach((n,i)=>{const p=sky.mode==="chart"?[g.cx-Math.sin(i*Math.PI/2)*(g.R+14),g.cy-Math.cos(i*Math.PI/2)*(g.R+14)+5]:proj(enuAt(1,i*90),g);if(p)x.fillText(n,p[0],p[1])});
+  // selection ring / arrow
+  const sv=selVec();if(sv){const p=proj(sv,g);x.strokeStyle=red?"#ff4a3d":"#ff7a1a";x.lineWidth=2;
+    const on=p&&p[0]>-10&&p[0]<g.W+10&&p[1]>-10&&p[1]<g.H+10;
+    if(on){x.beginPath();x.arc(p[0],p[1],14,0,7);x.stroke()}
+    else if(sky.mode==="phone"&&sky.vec){const q=sky.vec,dx=sv[0]*q.r[0]+sv[1]*q.r[1]+sv[2]*q.r[2],dy=sv[0]*q.u[0]+sv[1]*q.u[1]+sv[2]*q.u[2],a=Math.atan2(-dy,dx),R=Math.min(g.W,g.H)/2-40;
+      const ax=g.cx+Math.cos(a)*R,ay=g.cy+Math.sin(a)*R;x.fillStyle=x.strokeStyle;x.beginPath();x.moveTo(ax+Math.cos(a)*18,ay+Math.sin(a)*18);x.lineTo(ax+Math.cos(a+2.5)*14,ay+Math.sin(a+2.5)*14);x.lineTo(ax+Math.cos(a-2.5)*14,ay+Math.sin(a-2.5)*14);x.fill()}
+    x.lineWidth=1}
+}
+function wrapText(x,s,cx,cy,w,lh){const words=s.split(/(\s+)/);let line="",lines=[];for(const wd of (s.includes(" ")?words:[...s])){if(x.measureText(line+wd).width>w&&line){lines.push(line);line=wd.trim()}else line+=wd}lines.push(line);lines.forEach((l,i)=>x.fillText(l,cx,cy+(i-(lines.length-1)/2)*lh))}
+function moonPhase(){const jd=jdOf(sky.ms||Date.now()),m=moonEq(jd).e,s=sunEq(jd);const lm=Math.atan2(m[1],m[0]),ls=Math.atan2(s[1],s[0]);return (((lm-ls)/(2*Math.PI))%1+1)%1}
+function selVec(){const s=sky.sel;if(!s)return null;if(s.t==="body"){const b=sky.bodies.find(b=>b.k===s.k);return b&&b.v}return sky.enu&&sky.enu[s.i]}
+
+/* ---- info + list ---- */
+function skyInfo(){
+  const el=$("skyInfo");if(!sky.sel){el.textContent=SKY?t("tapHint"):"";return}
+  const v=selVec();if(!v)return;let [alt,az]=altAz(v);const altR=alt+refr(alt);
+  const pos=altR<0?t("below"):t("altaz",dm(altR),String(Math.round(az)).padStart(3,"0")+"°");
+  const ms=sky.ms||Date.now(),jd=jdOf(ms),lst=(gmstDeg(jd)+sky.lon)*D2R;let head="",sub="",extra="";
+  // back to RA/Dec of date from ENU (inverse of toENU)
+  const la=sky.lat*D2R,sl=Math.sin(la),cl=Math.cos(la),xx=-sl*v[1]+cl*v[2],z=cl*v[1]+sl*v[2],c=Math.cos(lst),s=Math.sin(lst);
+  const [ra,dec]=radec([xx*c-v[0]*s,xx*s+v[0]*c,z]);
+  if(sky.sel.t==="body"){head=bodyName(sky.sel.k);sub=sky.sel.k==="sun"||sky.sel.k==="moon"?"":t("plType");extra=t("raDec",(ra/15).toFixed(2)+"h",ns(dec))}
+  else{const st=SKY.stars[sky.sel.i];head=starName(st);if(head!==st.en&&st.en)head+=" · "+st.en;
+    sub=st.nav>0?t("navNo",st.nav):st.nav===0?t("poleStar"):"";sub+=(sub?" · ":"")+t("magn",st.mag.toFixed(1));
+    extra=st.nav>=0?t("shaDec",dm(360-ra),ns(dec)):t("raDec",(ra/15).toFixed(2)+"h",ns(dec))}
+  el.innerHTML=`<b>${esc(head)}</b><br>${esc(pos)}${sub?`<br><span>${esc(sub)}</span>`:""}<br><span>${esc(extra)}</span>`;
+}
+function skyList(){
+  const el=$("skyList");if(!sky.list||!SKY){el.hidden=true;return}el.hidden=false;
+  const rows=[];sky.bodies.forEach(b=>{const[a,z]=altAz(b.v);if(a>0&&b.k!=="sun")rows.push({a,z,n:bodyName(b.k),sel:{t:"body",k:b.k},nav:""})});
+  SKY.stars.forEach((s,i)=>{if(s.nav<0)return;const[a,z]=altAz(sky.enu[i]);if(a>0)rows.push({a,z,n:starName(s),sel:{t:"star",i},nav:s.nav?String(s.nav):"★"})});
+  rows.sort((p,q)=>q.a-p.a);sky.rows=rows;
+  el.innerHTML=rows.length?rows.map((r,i)=>`<button data-r="${i}"><span class="nv">${esc(r.nav)}</span><span class="nn">${esc(r.n)}</span><span class="aa">${dm(r.a+refr(r.a))}</span><span class="aa">${String(Math.round(r.z)).padStart(3,"0")}°</span></button>`).join("")
+    :`<p>${esc(t("visNone"))}</p>`;
+}
+function skyTop(){
+  const d=new Date(sky.ms||Date.now());
+  $("skyTime").textContent=d.toLocaleString(LOC[LANG],{timeZone:"Asia/Taipei",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(sky.off?` (${sky.off>0?"+":""}${sky.off} h)`:"")+" · "+(sky.lat||0).toFixed(2)+"°, "+(sky.lon||0).toFixed(2)+"°";
+  document.querySelectorAll("#skyMode button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===sky.mode)));
+  $("skyRed").setAttribute("aria-pressed",String(sky.red));$("skyListBtn").setAttribute("aria-pressed",String(sky.list));
+  $("skyv").classList.toggle("red",sky.red);
+  $("skyNav").textContent=SKY?t("navFound",SKY.navN)+" · "+t("skyNote"):"";
+}
+function skyRefresh(){skyCompute();skyTop();skyInfo();skyList();skyDraw()}
+
+/* ---- sensors ---- */
+const angD=(a,b)=>((a-b+540)%360)-180;
+function onOri(e){
+  if(e.alpha==null)return;
+  if(e.type==="deviceorientationabsolute"||e.absolute===true){sky.gotAbs=true;sky.ori={a:e.alpha,b:e.beta,g:e.gamma}}
+  else{if(sky.gotAbs)return;
+    if(e.webkitCompassHeading!=null){const est=360-e.webkitCompassHeading,flat=Math.abs(e.beta)<40&&Math.abs(e.gamma)<40,o=angD(est,e.alpha);
+      if(sky.offs==null)sky.offs=o;else if(flat)sky.offs+=angD(o,sky.offs)*0.15}
+    else if(sky.offs==null)sky.offs=0;
+    sky.ori={a:e.alpha+(sky.offs||0),b:e.beta,g:e.gamma}}
+}
+function devVecs(){
+  const o=sky.ori;if(!o)return;
+  const a=(o.a-DECL)*D2R,b=o.b*D2R,g=o.g*D2R,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const R=[[ca*cg-sa*sb*sg,-sa*cb,ca*sg+sa*sb*cg],[sa*cg+ca*sb*sg,ca*cb,sa*sg-ca*sb*cg],[-cb*sg,sb,cb*cg]];
+  const dr=[R[0][0],R[1][0],R[2][0]],du=[R[0][1],R[1][1],R[2][1]],f=[-R[0][2],-R[1][2],-R[2][2]];
+  const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D2R,ck=Math.cos(ang),sk=Math.sin(ang);
+  const u=du.map((v,i)=>ck*v+sk*dr[i]),r=dr.map((v,i)=>ck*v-sk*du[i]);
+  const nz=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},mix=(p,n)=>p?nz(p.map((v,i)=>v*.7+n[i]*.3)):n;
+  const pv=sky.vec;sky.vec={f:mix(pv&&pv.f,f),u:mix(pv&&pv.u,u),r:mix(pv&&pv.r,r)};
+}
+function loop(){if(!sky.open||sky.mode!=="phone"){sky.raf=0;return}devVecs();if(Date.now()-sky.calc>30000)skyCompute();skyDraw();sky.raf=requestAnimationFrame(loop)}
+async function startSensors(){
+  try{if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function")await DeviceOrientationEvent.requestPermission()}catch(e){}
+  // whether events really arrive decides below (some browsers answer "denied" yet still send events)
+  if(!sky.listening){window.addEventListener("deviceorientationabsolute",onOri);window.addEventListener("deviceorientation",onOri);sky.listening=true}
+  setTimeout(()=>{if(sky.mode==="phone"&&!sky.ori){sky.mode="chart";$("skyInfo").textContent=t("noSensor");skyTop();skyDraw()}},3000);
+  if(!sky.raf)sky.raf=requestAnimationFrame(loop);
+}
+
+/* ---- events ---- */
+async function openSky(){
+  sky.open=true;$("skyv").hidden=false;document.body.style.overflow="hidden";skyTop();skyDraw();
+  try{await loadSky()}catch(e){skyDraw();return}
+  skyRefresh();
+}
+function closeSky(){sky.open=false;$("skyv").hidden=true;document.body.style.overflow="";if(sky.raf)cancelAnimationFrame(sky.raf);sky.raf=0}
+$("skyOpen").addEventListener("click",openSky);
+$("skyClose").addEventListener("click",closeSky);
+$("skyMode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sky.mode=b.dataset.m;skyTop();if(sky.mode==="phone"){sky.vec=null;startSensors()}skyDraw()});
+$("skyRed").addEventListener("click",()=>{sky.red=!sky.red;store.set("tmg_red",sky.red?"1":"0");skyTop();skyDraw()});
+$("skyListBtn").addEventListener("click",()=>{sky.list=!sky.list;skyTop();skyList()});
+$("skyList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sky.sel=sky.rows[b.dataset.r].sel;sky.list=false;skyTop();skyList();skyInfo();skyDraw()});
+$("skyT").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset.d;sky.off=d==="0"?0:Math.max(-24,Math.min(24,sky.off+Number(d)));skyRefresh()});
+$("skyc").addEventListener("click",e=>{
+  if(!SKY||!sky.enu)return;const rc=$("skyc").getBoundingClientRect(),mx=e.clientX-rc.left,my=e.clientY-rc.top,g=skyGeom();let best=null,bd=28;
+  sky.bodies.forEach(b=>{const p=proj(b.v,g);if(p){const d=Math.hypot(p[0]-mx,p[1]-my)-6;if(d<bd){bd=d;best={t:"body",k:b.k}}}});
+  for(let i=0;i<SKY.stars.length;i++){const s=SKY.stars[i];if(s.mag>4.5)continue;const p=proj(sky.enu[i],g);if(!p)continue;const d=Math.hypot(p[0]-mx,p[1]-my)-(s.nav>=0?6:0)-(3-Math.min(3,s.mag));if(d<bd){bd=d;best={t:"star",i}}}
+  sky.sel=best;skyInfo();skyDraw();
+});
+window.addEventListener("resize",()=>{if(sky.open)skyDraw()});
+setInterval(()=>{if(sky.open&&sky.mode==="chart")skyRefresh()},30000);
+
 /* ================= Language ================= */
 function applyLang(){
   document.documentElement.lang={zh:"zh-Hant",en:"en",ja:"ja"}[LANG];
@@ -584,6 +932,7 @@ function applyLang(){
   for(const id in msgs){const[k,a]=msgs[id];$(id).textContent=k?t(k,...a):""}
   if(!last)$("place").textContent=t("locating");
   drawPeaks();render();renderCwa();trackUI();showOff();
+  if(sky.open){skyTop();skyInfo();skyList();skyDraw()}
 }
 document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;LANG=b.dataset.lang;store.set("tmg_lang",LANG);applyLang()});
 $("leadSel").addEventListener("change",e=>{store.set("tmg_lead",e.target.value);render()});

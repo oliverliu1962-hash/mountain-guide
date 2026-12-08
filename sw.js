@@ -28,6 +28,14 @@ self.addEventListener("fetch",e=>{
     })());
     return;
   }
+  // Star catalogue (d3-celestial open data): saved copy first, keep it for offline use
+  if(url.startsWith("https://cdn.jsdelivr.net/npm/d3-celestial@")){
+    e.respondWith((async()=>{
+      const c=await caches.open("tmg-sky"),hit=await c.match(url);if(hit)return hit;
+      const r=await fetch(req);if(r.ok)c.put(url,r.clone());return r;
+    })());
+    return;
+  }
   // Leaflet library: saved copy first
   if(url.startsWith("https://unpkg.com/leaflet@1.9.4/")){
     e.respondWith(caches.match(url).then(h=>h||fetch(req)));
