@@ -67,6 +67,22 @@ a{color:inherit}
   <h2>Safety alerts</h2>
   <div class="alerts" id="alerts"><div class="ok">Loading…</div></div>
 
+  <style>
+  .keyrow{display:flex;gap:8px;flex-wrap:wrap}
+  .keyrow input{flex:1 1 220px;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .eq{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .eq .mag{font-family:Outfit,Inter,sans-serif;font-weight:600;font-size:20px;white-space:nowrap}
+  .tiny{border:0;background:none;color:var(--mut);text-decoration:underline;min-height:32px;padding:0}
+  </style>
+  <h2>Official CWA warnings 中央氣象署警特報</h2>
+  <div id="cwaSetup" hidden>
+    <p class="note">Typhoon, heavy rain, strong wind and fog warnings, plus earthquake reports, come straight from Taiwan's Central Weather Administration. Get a free key at <a href="https://opendata.cwa.gov.tw/userLogin">opendata.cwa.gov.tw</a> (會員登入 → 取得授權碼), then paste it here. It is stored only on this phone.</p>
+    <div class="keyrow"><input id="cwaKey" placeholder="CWA-XXXXXXXX-XXXX-…" autocomplete="off" spellcheck="false"><button id="cwaSave">Save key</button></div>
+  </div>
+  <div class="alerts" id="cwaWarn"></div>
+  <div id="cwaEq"></div>
+  <p class="note" id="cwaStat"></p>
+
   <h2>Wildlife risk (estimated)</h2>
   <div class="risk" id="risk"></div>
   <p class="note">There is no live hornet or snake sensor network in Taiwan. These scores are an estimate built from season, temperature, altitude, daylight, rain and wind. Treat them as a reminder to stay alert, not a guarantee.</p>
@@ -92,6 +108,11 @@ a{color:inherit}
   <p class="note" id="phint" style="margin:0 0 6px"></p>
   <div class="plist" id="peaks"></div>
   <p class="note" id="psrc">Tap a peak (or anywhere on the map) to see its conditions.</p>
+
+  <h2>Offline maps</h2>
+  <p class="note">Before your trip: zoom the map to your route area, then tap Save. The topo map for that area (down to trail detail) is kept on this phone, so it works with no signal. GPS works without signal too.</p>
+  <div class="prow"><button id="offSave">Save this map area</button><button id="offDel">Delete saved maps</button></div>
+  <p class="note" id="offStat"></p>
 
   <h2>Emergency</h2>
   <p>Taiwan emergency: <b>119</b> (fire / rescue / ambulance) · <b>110</b> (police) · <b>112</b> (works from any mobile, even with no SIM or another network).<br>
@@ -254,7 +275,84 @@ function startGPS(){
   },err=>{$("status").textContent="GPS unavailable: "+err.message+". Tap a peak or the map instead."},{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
 }
 $("locBtn").addEventListener("click",()=>{pick.remove();if(gps){map.setView(gps,13);lastFetch=0}startGPS()});
+/* ---------- CWA official warnings ---------- */
+const CWA="https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
+const getKey=()=>{try{return localStorage.getItem("tmg_cwa_key")||""}catch(e){return ""}};
+const tw=t=>{if(!t)return null;let x=String(t).trim().replace(" ","T");if(!/[+-]\d\d:?\d\d$|Z$/.test(x))x+="+08:00";const d=new Date(x);return isNaN(d)?null:d};
+const fmt=d=>d?d.toLocaleString("en-GB",{timeZone:"Asia/Taipei",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"–";
+const arr=v=>Array.isArray(v)?v:v?[v]:[];
+function renderCwa(w,eq,t,stale){
+  const groups={};
+  for(const loc of arr(w&&w.records&&(w.records.location||w.records.Location))){
+    const hz=arr(loc.hazardConditions&&loc.hazardConditions.hazards);
+    for(const h of hz){const i=h.info||h;const ph=i.phenomena;if(!ph)continue;
+      const k=ph+(i.significance||"");(groups[k]=groups[k]||{ph,sig:i.significance||"",c:[],end:null}).c.push(loc.locationName);
+      const e=tw(h.validTime&&h.validTime.endTime);if(e&&(!groups[k].end||e>groups[k].end))groups[k].end=e;}
+  }
+  const g=Object.values(groups);
+  $("cwaWarn").innerHTML=g.length?g.map(x=>`<div><b>${esc(x.ph)}${esc(x.sig)}</b>${x.end?" · until "+fmt(x.end):""}<br>${esc(x.c.join("、"))}</div>`).join("")
+    :`<div class="ok">No active CWA weather or typhoon warnings 目前無天氣警特報</div>`;
+  const qs=arr(eq&&eq.records&&eq.records.Earthquake).slice(0,3);
+  $("cwaEq").innerHTML=qs.length?`<p class="note" style="margin:10px 0 6px">Latest significant earthquakes 最近顯著有感地震</p>`+qs.map(q=>{
+    const i=q.EarthquakeInfo||{},ep=i.Epicenter||{},m=(i.EarthquakeMagnitude||{}).MagnitudeValue,d=tw(i.OriginTime);
+    const recent=d&&Date.now()-d<864e5;
+    return `<div class="c" style="margin-bottom:8px${recent?";border-color:var(--acc)":""}"><div class="eq"><span>${recent?"<b>Last 24 h · </b>":""}${fmt(d)}</span><span class="mag">M ${esc(m??"?")}</span></div><i>${esc(ep.Location||"")} · depth ${esc(i.FocalDepth??"?")} km</i>${q.Web?` · <a href="${esc(q.Web)}">report</a>`:""}</div>`}).join(""):"";
+  $("cwaStat").innerHTML=(stale?"OFFLINE – saved CWA data from ":"CWA data updated ")+fmt(new Date(t))+` · <button class="tiny" id="cwaChange">change key</button>`;
+}
+async function loadCwa(){
+  const k=getKey();
+  $("cwaSetup").hidden=!!k;
+  if(!k){$("cwaWarn").innerHTML="";$("cwaEq").innerHTML="";$("cwaStat").textContent="";return}
+  try{
+    const a="?Authorization="+encodeURIComponent(k)+"&format=JSON";
+    const [r1,r2]=await Promise.all([fetch(CWA+"W-C0033-001"+a),fetch(CWA+"E-A0015-001"+a+"&limit=3")]);
+    if(r1.status===401||r1.status===403){$("cwaSetup").hidden=false;$("cwaStat").textContent="CWA did not accept this key. Please check it and save again.";return}
+    if(!r1.ok)throw new Error("HTTP "+r1.status);
+    const w=await r1.json(),eq=r2.ok?await r2.json():null,c={w,eq,t:Date.now()};
+    try{localStorage.setItem("tmg_cwa",JSON.stringify(c))}catch(e){}
+    renderCwa(w,eq,c.t,false);
+  }catch(e){
+    let c=null;try{c=JSON.parse(localStorage.getItem("tmg_cwa"))}catch(_){}
+    if(c)renderCwa(c.w,c.eq,c.t,true);else $("cwaStat").textContent="Couldn't reach CWA ("+e.message+"). Will retry.";
+  }
+}
+$("cwaSave").addEventListener("click",()=>{const v=$("cwaKey").value.trim();if(!v)return;try{localStorage.setItem("tmg_cwa_key",v)}catch(e){}loadCwa()});
+$("cwaStat").addEventListener("click",e=>{if(e.target.id==="cwaChange"){$("cwaSetup").hidden=false;$("cwaKey").value=getKey();$("cwaKey").focus()}});
+setInterval(loadCwa,600000);
+
+/* ---------- Offline maps ---------- */
+const TILE="https://a.tile.opentopomap.org/";
+const tx=(lon,z)=>Math.floor((lon+180)/360*2**z);
+const ty=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
+async function offInfo(msg){
+  let n=0;try{const c=await caches.open("tmg-tiles");n=(await c.keys()).length}catch(e){}
+  let mb="";try{const e=await navigator.storage.estimate();mb=" · about "+Math.round(e.usage/1048576)+" MB used"}catch(e){}
+  $("offStat").textContent=(msg?msg+" ":"")+n+" map tiles saved on this phone"+mb+".";
+}
+$("offSave").addEventListener("click",async()=>{
+  if(!("caches" in window)){$("offStat").textContent="This browser can't store offline maps.";return}
+  const b=map.getBounds(),urls=[];
+  for(let z=8;z<=15;z++){
+    const x1=tx(b.getWest(),z),x2=tx(b.getEast(),z),y1=ty(b.getNorth(),z),y2=ty(b.getSouth(),z);
+    for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)urls.push(TILE+z+"/"+x+"/"+y+".png");}
+  if(urls.length>2500){$("offStat").textContent="This area needs "+urls.length+" tiles – too large. Zoom in closer to your route (max 2,500) and try again.";return}
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  const c=await caches.open("tmg-tiles");let done=0,fail=0,i=0;
+  $("offSave").disabled=true;
+  async function worker(){while(i<urls.length){const u=urls[i++];
+    try{if(!(await c.match(u))){let r;try{r=await fetch(u,{mode:"cors"})}catch(e){r=await fetch(u,{mode:"no-cors"})}
+      if(r.ok||r.type==="opaque")await c.put(u,r);else fail++;}}catch(e){fail++}
+    done++;if(done%20===0||done===urls.length)$("offStat").textContent="Saving map… "+done+" / "+urls.length;}}
+  await Promise.all([1,2,3,4].map(worker));
+  $("offSave").disabled=false;
+  offInfo(fail?"Saved, but "+fail+" tiles failed (weak signal?) – tap Save again to retry.":"Area saved.");
+});
+$("offDel").addEventListener("click",async()=>{try{await caches.delete("tmg-tiles")}catch(e){}offInfo("Deleted.")});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+offInfo("");
+
 fetchPeaks(false);
+loadCwa();
 startGPS();
 }
 </script>
