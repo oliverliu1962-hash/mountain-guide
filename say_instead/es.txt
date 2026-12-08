@@ -1,0 +1,5 @@
+# Guía de montaña de Taiwán – correcciones de pronunciación (say_instead)
+# Una por línea: original=lo que se debe decir. Las líneas que empiezan por # son comentarios.
+# Estas correcciones tienen prioridad sobre las integradas en la app.
+Yushan=Yu-shan
+Xueshan=Shue-shan
