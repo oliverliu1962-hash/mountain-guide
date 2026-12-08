@@ -91,6 +91,24 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <h2 data-i="hNow">Right here, right now</h2>
   <div class="grid" id="readings"></div>
 
+  <style>
+  .fc{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+  .fr{display:grid;grid-template-columns:5.6em 26px minmax(0,1fr) 7.2em 3.4em;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:15px}
+  .fr:last-child{border-bottom:0}
+  .fr .dy{font-weight:600;line-height:1.2}.fr .dy small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+  .fr svg{width:26px;height:26px}
+  .fr .wx{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb{display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tb i{flex:1;height:6px;border-radius:3px;background:var(--line);position:relative;min-width:24px}
+  .tb i b{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#4aa3df,#ffb347)}
+  .fr .pp{text-align:right;color:#2f7fc1;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .fr .pp small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+  @media(max-width:420px){.fr{grid-template-columns:4.4em 26px minmax(0,1fr) 3.4em;gap:8px}.fr .wx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+  </style>
+  <h2 data-i="hFc">10-day forecast</h2>
+  <div class="fc" id="fc"></div>
+  <p class="note" data-i="fcNote"></p>
+
   <h2 data-i="hAir">Air quality</h2>
   <div class="grid" id="air"></div>
   <div class="risk" style="margin-top:10px"><div id="uvBox"></div><div id="acid"></div></div>
@@ -603,6 +621,14 @@ function lunar(dt){
   }catch(e){return null}
 }
 const lunarStr=dt=>{const l=lunar(dt);return l?t("lunarTxt",l.m,l.d,l.leap):""};
+
+const FCT={en:{hFc:"10-day forecast",fcNote:"Forecast for the selected place (summit height for peaks). Model forecast: the further ahead, the less certain.",rainChance:"chance of rain"},
+zh:{hFc:"未來 10 天預報",fcNote:"所選地點的預報（山峰以山頂高度計算）。為模式預報，天數越遠越不準。",rainChance:"降雨機率"},
+ja:{hFc:"10日間予報",fcNote:"選択地点の予報（山は山頂の標高で計算）。モデル予報のため、先の日ほど不確かです。",rainChance:"降水確率"},
+es:{hFc:"Previsión de 10 días",fcNote:"Previsión para el lugar elegido (altura de la cumbre en los picos). Es un modelo: cuanto más lejos, menos fiable.",rainChance:"probabilidad de lluvia"},
+de:{hFc:"10-Tage-Vorhersage",fcNote:"Vorhersage für den gewählten Ort (bei Gipfeln für die Gipfelhöhe). Modellvorhersage: je weiter voraus, desto unsicherer.",rainChance:"Regenwahrscheinlichkeit"},
+nl:{hFc:"10-daagse verwachting",fcNote:"Verwachting voor de gekozen plek (bij toppen voor de tophoogte). Modelverwachting: hoe verder vooruit, hoe onzekerder.",rainChance:"kans op regen"}};
+for(const L in FCT)Object.assign(T[L],FCT[L]);
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -740,7 +766,7 @@ async function load(lat,lon,label,gpsAlt,peakH){
   if(peakH)gpsAlt=peakH;
   const u="https://api.open-meteo.com/v1/forecast?"+(peakH?"elevation="+peakH+"&":"")+"latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+
    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
-   "&hourly=precipitation_probability,uv_index&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2";
+   "&hourly=precipitation_probability,uv_index&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max,weather_code,precipitation_probability_max,wind_gusts_10m_max&timezone=Asia%2FTaipei&forecast_days=10";
   try{
     const ua="https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+"&current=us_aqi,pm2_5,pm10,dust,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide&timezone=Asia%2FTaipei";
     const [r,ra]=await Promise.all([fetch(u),fetch(ua).catch(()=>null)]);if(!r.ok)throw new Error("HTTP "+r.status);
@@ -785,6 +811,31 @@ function renderUV(now,day){
   const c=uvC(now),pc=uvC(Math.max(pk,0));
   $("uvBox").innerHTML=`<div class="c" style="height:100%"><b>${t("uv")}</b><div class="big" style="color:${UVCOL[c]}">${now.toFixed(1)} · ${t("uvCat")[c]}</div><div class="meter"><span style="width:${Math.min(100,now/11*100)}%;background:${UVCOL[c]}"></span></div><i>${pk>=0?t("uvPeak",pk.toFixed(1),t("uvCat")[pc],ph)+" ":""}${t("uvAdv")[pc]} ${t("uvAlt")}</i></div>`;
 }
+
+const WXI={
+ sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#ffb627"/><g stroke="#ffb627" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg>',
+ part:'<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4" fill="#ffb627"/><path d="M8 19h9.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 8 19z" fill="#cfd8e3" stroke="#9aa9ba"/></svg>',
+ cloud:'<svg viewBox="0 0 24 24"><path d="M6.5 19h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6.5 19z" fill="#cfd8e3" stroke="#8d9bab"/></svg>',
+ fog:'<svg viewBox="0 0 24 24"><g stroke="#9aa9ba" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M3 12h18M5 16h14M7 20h10"/></g></svg>',
+ rain:'<svg viewBox="0 0 24 24"><path d="M6.5 15h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6.5 15z" fill="#cfd8e3" stroke="#8d9bab"/><g stroke="#2f7fc1" stroke-width="2" stroke-linecap="round"><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></g></svg>',
+ snow:'<svg viewBox="0 0 24 24"><path d="M6.5 15h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6.5 15z" fill="#cfd8e3" stroke="#8d9bab"/><g fill="#6fb6e8"><circle cx="8" cy="19" r="1.4"/><circle cx="12" cy="21" r="1.4"/><circle cx="16" cy="19" r="1.4"/></g></svg>',
+ storm:'<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6.5 14z" fill="#aab6c4" stroke="#6f7f91"/><path d="M12.5 13l-3 5h3l-1.5 4.5 4.5-6h-3l1.5-3.5z" fill="#ffb627"/></svg>'};
+const wxKind=c=>c<=1?"sun":c===2?"part":c===3?"cloud":c===45||c===48?"fog":(c>=71&&c<=77)||c===85||c===86?"snow":c>=95?"storm":c>=51?"rain":"cloud";
+let fcSay=[];
+function render10(d){
+  const dy=d.daily;fcSay=[];if(!dy||!dy.time){$("fc").innerHTML="";return}
+  const lo=Math.min(...dy.temperature_2m_min),hi=Math.max(...dy.temperature_2m_max),span=Math.max(1,hi-lo);
+  $("fc").innerHTML=dy.time.map((ds,i)=>{
+    const dt=new Date(ds+"T12:00:00+08:00"),wc=dy.weather_code?dy.weather_code[i]:null,mn=dy.temperature_2m_min[i],mx=dy.temperature_2m_max[i];
+    const day=i===0?t("today"):dt.toLocaleDateString(LOC[LANG],{timeZone:"Asia/Taipei",weekday:"short"});
+    const date=dt.toLocaleDateString(LOC[LANG],{timeZone:"Asia/Taipei",month:"numeric",day:"numeric"});
+    const pp=dy.precipitation_probability_max?dy.precipitation_probability_max[i]:null,rs=dy.precipitation_sum[i];
+    const wxn=wc==null?"":(t("wmo")[wc]||"");
+    fcSay.push(`${day}, ${dt.toLocaleDateString(LOC[LANG],{timeZone:"Asia/Taipei",month:"long",day:"numeric"})}: ${wxn}${wxn?", ":""}${Math.round(mn)}–${Math.round(mx)} °C${pp!=null?", "+t("rainChance")+" "+pp+" %":""}`);
+    return `<div class="fr" title="${esc(wxn)}"><div class="dy">${esc(day)}<small>${esc(date)}</small></div>${WXI[wxKind(wc??3)]}<div class="wx">${esc(wxn)}</div>`+
+      `<div class="tb">${Math.round(mn)}°<i><b style="left:${(mn-lo)/span*100}%;right:${(hi-mx)/span*100}%"></b></i>${Math.round(mx)}°</div>`+
+      `<div class="pp">${pp!=null?pp+"%":"–"}<small>${rs>=0.1?rs.toFixed(rs<10?1:0)+" mm":""}</small></div></div>`}).join("");
+}
 let sunBuzzDay="";
 function render(){
   if(!last)return;
@@ -824,6 +875,7 @@ function render(){
   if(uvNow!=null&&uvNow>=8)al.push(["red",t("uvAlert",uvNow.toFixed(0))]);
   renderAir(aq,aqi,c.temperature_2m,p,pp,dy.precipitation_sum[0],c.precipitation);
   renderUV(uvNow,uvs);
+  render10(d);
   $("alerts").innerHTML=al.length?al.map(a=>`<div class="${a[0]}">${esc(a[1])}</div>`).join(""):`<div class="ok">${esc(t("noAlert"))}</div>`;
   if(typeof speakNewAlerts==="function")speakNewAlerts(false);
   // Wildlife
@@ -1365,7 +1417,7 @@ function speak(text,btn){ // must stay synchronous: iPhone only allows speech st
   if(ss.paused)try{ss.resume()}catch(e){}
   const l=LANG;if(!sayFile[l])loadSayFile(l);
   const v=pickVoice(l);if(!v&&ss.getVoices().length)spkMsg("noVoice");else spkMsg(null);
-  const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
+  const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|(?<!\d)\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
   setSpk(btn||null);
   parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=v?v.lang:SPK_LANG[l];if(v)u.voice=v;u.pitch=1.06;UTT.push(u);if(UTT.length>60)UTT.splice(0,30);u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
@@ -1376,7 +1428,7 @@ const UTT=[]; // keep utterances referenced (iOS can drop them otherwise)
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
 if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>speechSynthesis.getVoices())}
 // a speaker button beside each section heading
-const SPK_SECTIONS={hAlerts:["alerts"],hNow:["readings"],hAir:["air","uvBox","acid"],hTrack:["trkStats"],hCwa:["cwaWarn","cwaEq"],hRisk:["risk"],hSky:["sky"]};
+const SPK_SECTIONS={hAlerts:["alerts"],hNow:["readings"],hFc:["fc"],hAir:["air","uvBox","acid"],hTrack:["trkStats"],hCwa:["cwaWarn","cwaEq"],hRisk:["risk"],hSky:["sky"]};
 for(const k in SPK_SECTIONS){
   const h=document.querySelector(`h2[data-i="${k}"]`);if(!h)continue;
   h.removeAttribute("data-i");h.classList.add("hs");h.innerHTML=`<span data-i="${k}"></span><button class="spkb" data-spk="${k}">${SPK_ICON}<span data-i="spk"></span></button>`;
@@ -1384,6 +1436,7 @@ for(const k in SPK_SECTIONS){
 document.addEventListener("click",e=>{
   const b=e.target.closest("button[data-spk]");if(!b)return;
   const k=b.dataset.spk,parts=[t(k)];
+  if(k==="hFc"){speak(parts.concat(fcSay).join("\n"),b);return}
   for(const id of SPK_SECTIONS[k]){const el=$(id);if(el&&el.innerText.trim())parts.push(el.innerText)}
   speak(parts.join("\n"),b);
 });
