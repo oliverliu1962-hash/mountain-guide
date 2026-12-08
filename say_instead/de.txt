@@ -1,0 +1,5 @@
+# Taiwan-Bergführer – Aussprache-Korrekturen (say_instead)
+# Eine pro Zeile: Original=was gesagt werden soll. Zeilen mit # sind Kommentare.
+# Diese Korrekturen haben Vorrang vor den eingebauten der App.
+Yushan=Ju-schan
+Xueshan=Schü-e-schan
