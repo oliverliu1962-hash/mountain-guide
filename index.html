@@ -580,6 +580,29 @@ es:{vol:"Volumen de la voz",rate:"Velocidad de la voz",sample:"Este es el volume
 de:{vol:"Lautstärke der Stimme",rate:"Sprechtempo",sample:"So laut ist die Stimme jetzt."},
 nl:{vol:"Volume van de stem",rate:"Spreeksnelheid",sample:"Dit is het volume van de stem."}};
 for(const L in VOLT)Object.assign(T[L],VOLT[L]);
+
+const LUNT={
+en:{dateL:"Date",lunarTxt:(m,d,lp)=>`Lunar calendar: month ${m}${lp?" (leap)":""}, day ${d}`,lunarDay:d=>`lunar day ${d}`,yearOf:(gz,a)=>`${gz} · Year of the ${a}`,animals:["Rat","Ox","Tiger","Rabbit","Dragon","Snake","Horse","Goat","Monkey","Rooster","Dog","Pig"]},
+zh:{dateL:"日期",lunarTxt:(m,d,lp)=>`農曆${lp?"閏":""}${LMON[m-1]}${LDAY[d-1]}`,lunarDay:d=>`農曆${LDAY[d-1]}`,yearOf:(gz,a)=>`${gz}年（${a}年）`,animals:["鼠","牛","虎","兔","龍","蛇","馬","羊","猴","雞","狗","豬"]},
+ja:{dateL:"日付",lunarTxt:(m,d,lp)=>`旧暦 ${lp?"閏":""}${m}月${d}日`,lunarDay:d=>`旧暦${d}日`,yearOf:(gz,a)=>`${gz}年（${a}年）`,animals:["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"]},
+es:{dateL:"Fecha",lunarTxt:(m,d,lp)=>`Calendario lunar: mes ${m}${lp?" (intercalar)":""}, día ${d}`,lunarDay:d=>`día lunar ${d}`,yearOf:(gz,a)=>`${gz} · Año del ${a}`,animals:["Rata","Buey","Tigre","Conejo","Dragón","Serpiente","Caballo","Cabra","Mono","Gallo","Perro","Cerdo"]},
+de:{dateL:"Datum",lunarTxt:(m,d,lp)=>`Mondkalender: Monat ${m}${lp?" (Schaltmonat)":""}, Tag ${d}`,lunarDay:d=>`Mondtag ${d}`,yearOf:(gz,a)=>`${gz} · Jahr des ${a}`,animals:["Ratte","Büffels","Tigers","Hasen","Drachen","Schlange","Pferdes","Ziege","Affen","Hahns","Hundes","Schweins"]},
+nl:{dateL:"Datum",lunarTxt:(m,d,lp)=>`Maankalender: maand ${m}${lp?" (schrikkelmaand)":""}, dag ${d}`,lunarDay:d=>`dag ${d} van de maankalender`,yearOf:(gz,a)=>`${gz} · Jaar van de ${a}`,animals:["Rat","Os","Tijger","Konijn","Draak","Slang","Paard","Geit","Aap","Haan","Hond","Varken"]}};
+for(const L in LUNT)Object.assign(T[L],LUNT[L]);
+T.es.yearOf=(gz,a)=>`${gz} · Año ${["Rata","Serpiente","Cabra"].includes(a)?"de la":"del"} ${a}`;
+T.nl.yearOf=(gz,a)=>`${gz} · Jaar van ${["Konijn","Paard","Varken"].includes(a)?"het":"de"} ${a}`;
+T.de.yearOf=(gz,a)=>`${gz} · Jahr ${["Schlange","Ziege","Ratte"].includes(a)?"der":"des"} ${a}`;
+const LMON=["正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","臘月"];
+const LDAY=["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+const GAN="甲乙丙丁戊己庚辛壬癸",ZHI="子丑寅卯辰巳午未申酉戌亥";
+function lunar(dt){
+  try{const p=new Intl.DateTimeFormat("en-u-ca-chinese",{timeZone:"Asia/Taipei",year:"numeric",month:"numeric",day:"numeric"}).formatToParts(dt);
+    const g=k=>(p.find(x=>x.type===k)||{}).value||"",ms=g("month"),m=parseInt(ms,10),d=parseInt(g("day"),10),y=parseInt(g("relatedYear")||g("year"),10);
+    if(!(m>=1&&m<=12&&d>=1&&d<=30))return null;
+    const yi=((y-4)%60+60)%60;return {m,d,leap:/bis|L/i.test(ms),gz:GAN[yi%10]+ZHI[yi%12],an:yi%12};
+  }catch(e){return null}
+}
+const lunarStr=dt=>{const l=lunar(dt);return l?t("lunarTxt",l.m,l.d,l.leap):""};
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -813,7 +836,9 @@ function render(){
     card(t("dayLeft"),dl!=null?t("dur",Math.floor(dl/60),dl%60):"—",dl!=null?"":t("sunGone"),dl!=null&&dl<=lead*60?"color:#d62828":""),
     card(t("sunrise"),fmtT(sr),t("tomorrow",fmtT(tw(dy.sunrise[1])))),
     card(t("sunset"),fmtT(ss),t("offRidge")),
-    card(t("moon"),t("moonN")[mn.i],t("lit",mn.illum,mn.age)),
+    (()=>{const l=lunar(now),ds=now.toLocaleDateString(LOC[LANG],{timeZone:"Asia/Taipei",month:"short",day:"numeric",weekday:"short"});
+      return card(t("dateL"),esc(ds),l?esc(t("lunarTxt",l.m,l.d,l.leap)+" · "+t("yearOf",l.gz,t("animals")[l.an])):"")})(),
+    card(t("moon"),t("moonN")[mn.i],t("lit",mn.illum,mn.age)+((l=>l?" · "+t("lunarDay",l.d):"")(lunar(now)))),
     card(t("today"),Math.round(dy.temperature_2m_min[0])+"–"+Math.round(dy.temperature_2m_max[0])+" °C",t("rainTot",dy.precipitation_sum[0]))
   ].join("");
 }
@@ -1201,7 +1226,7 @@ function skyList(){
 }
 function skyTop(){
   const d=new Date(sky.ms||Date.now());
-  $("skyTime").textContent=d.toLocaleString(LOC[LANG],{timeZone:"Asia/Taipei",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(sky.off?` (${sky.off>0?"+":""}${sky.off} h)`:"")+" · "+(sky.lat||0).toFixed(2)+"°, "+(sky.lon||0).toFixed(2)+"°";
+  $("skyTime").textContent=d.toLocaleString(LOC[LANG],{timeZone:"Asia/Taipei",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(sky.off?` (${sky.off>0?"+":""}${sky.off} h)`:"")+(lunarStr(d)?" · "+lunarStr(d):"")+" · "+(sky.lat||0).toFixed(2)+"°, "+(sky.lon||0).toFixed(2)+"°";
   document.querySelectorAll("#skyMode button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===sky.mode)));
   $("skyRed").setAttribute("aria-pressed",String(sky.red));$("skyListBtn").setAttribute("aria-pressed",String(sky.list));
   $("skyv").classList.toggle("red",sky.red);
