@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#14281d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Taiwan Mountain Guide Dog</title>
+<title>Taiwan Mountain Guide</title>
+<meta name="apple-mobile-web-app-title" content="Mountain Guide">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 /* VOICE: calm field instrument, clear in bad weather
@@ -34,7 +35,7 @@ header button{background:var(--acc);color:#111;border:0;font-weight:600}
 #status{font-size:13px;color:var(--mut);padding:8px 16px}
 </style>
 <header>
-  <div><h1>Taiwan Mountain Guide Dog</h1><small id="place">Locating…</small></div>
+  <div><h1>Taiwan Mountain Guide</h1><small id="place">Locating…</small></div>
   <button id="locBtn">Use my location</button>
 </header>
 <div id="map"></div>
@@ -80,12 +81,13 @@ a{color:inherit}
   .plist .n{flex:1}.plist .n small{color:var(--mut);margin-left:6px}
   .plist .h{font-weight:600;white-space:nowrap}
   </style>
-  <h2>Peaks over 3,000 m <span id="pcount" class="note"></span></h2>
+  <h2><span id="ptitle">Top 10 peaks</span> <span id="pcount" class="note"></span></h2>
   <div class="prow">
-    <input id="q" type="search" placeholder="Search, e.g. 玉山 or Jade" autocomplete="off">
+    <input id="q" type="search" placeholder="Search all peaks, e.g. 玉山 or Jade" autocomplete="off">
     <button id="reloadPeaks">Refresh list</button>
     <button id="csvBtn">Download CSV</button>
   </div>
+  <p class="note" id="phint" style="margin:0 0 6px"></p>
   <div class="plist" id="peaks"></div>
   <p class="note" id="psrc">Tap a peak (or anywhere on the map) to see its conditions.</p>
 
@@ -120,12 +122,14 @@ function drawPeaks(){
   layer.clearLayers();
   ALL.forEach(p=>L.circleMarker([p.lat,p.lon],{radius:5,color:"#fff",weight:1.5,fillColor:"#14281d",fillOpacity:1,bubblingMouseEvents:false})
     .bindTooltip(esc(p.n)+" "+p.h+" m").on("click",()=>goPeak(p)).addTo(layer));
-  $("pcount").textContent="· "+ALL.length+" peaks";
+  $("pcount").textContent="· "+ALL.length+" peaks on the map";
   listPeaks();
 }
 function listPeaks(){
   const q=$("q").value.trim().toLowerCase();
-  shown=ALL.filter(p=>!q||p.n.toLowerCase().includes(q)||p.en.toLowerCase().includes(q));
+  shown=q?ALL.filter(p=>p.n.toLowerCase().includes(q)||p.en.toLowerCase().includes(q)):ALL.slice(0,10);
+  $("ptitle").textContent=q?"Search results":"Top 10 peaks";
+  $("phint").textContent=q?shown.length+" of "+ALL.length+" peaks match":"Showing the 10 highest. Type a name to search all "+ALL.length+" peaks over 3,000 m.";
   $("peaks").innerHTML=shown.length?shown.map((p,i)=>`<button data-i="${i}"><span class="r">${ALL.indexOf(p)+1}</span><span class="n">${esc(p.n)}${p.en?`<small>${esc(p.en)}</small>`:""}</span><span class="h">${p.h} m</span></button>`).join(""):`<p class="note" style="padding:12px">No peak matches “${esc(q)}”.</p>`;
 }
 const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"];
