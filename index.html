@@ -77,6 +77,8 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <div class="alerts" id="alerts"></div>
   <div class="lead"><label for="leadSel" data-i="leadLbl">Warn me before sunset:</label><select id="leadSel"></select></div>
   <label class="lead" style="margin-top:6px"><input type="checkbox" id="autoSpk" style="width:22px;height:22px"><span data-i="autoSpk">Speak new alerts aloud automatically</span></label>
+  <div class="lead" style="margin-top:6px;min-height:44px"><label for="spkVol" data-i="vol" style="min-width:9em">Voice volume</label><input type="range" id="spkVol" min="0.1" max="1" step="0.1" style="flex:1;min-width:140px;accent-color:#ff7a1a"><span id="spkVolV" style="width:3.5em;text-align:right"></span></div>
+  <div class="lead" style="min-height:44px"><label for="spkRate" data-i="rate" style="min-width:9em">Voice speed</label><input type="range" id="spkRate" min="0.6" max="1.4" step="0.1" style="flex:1;min-width:140px;accent-color:#ff7a1a"><span id="spkRateV" style="width:3.5em;text-align:right"></span></div>
   <p class="note" id="spkMsg" hidden></p>
 
   <h2 data-i="hNow">Right here, right now</h2>
@@ -562,6 +564,15 @@ es:{osmBtn:q=>`Buscar en todo Taiwán montañas llamadas “${q}”`,osmBusy:"Bu
 de:{osmBtn:q=>`In ganz Taiwan nach Bergen „${q}“ suchen`,osmBusy:"OpenStreetMap wird durchsucht…",osmNone:q=>`Kein Berg oder Hügel namens „${q}“ in Taiwan gefunden.`,osmErr:"OpenStreetMap nicht erreichbar. Bei Empfang erneut versuchen.",osmFound:n=>`${n} Berge in Taiwan gefunden, der nächste zuerst`,away:k=>`${k} km entfernt`,noEle:"Höhe unbekannt"},
 nl:{osmBtn:q=>`In heel Taiwan zoeken naar bergen ‘${q}’`,osmBusy:"OpenStreetMap doorzoeken…",osmNone:q=>`Geen berg of heuvel met de naam ‘${q}’ gevonden in Taiwan.`,osmErr:"OpenStreetMap niet bereikbaar. Probeer het opnieuw als je bereik hebt.",osmFound:n=>`${n} bergen gevonden in Taiwan, dichtstbijzijnde eerst`,away:k=>`${k} km verderop`,noEle:"hoogte onbekend"}};
 for(const L in OSMT)Object.assign(T[L],OSMT[L]);
+
+const VOLT={
+en:{vol:"Voice volume",rate:"Voice speed",sample:"This is the voice volume."},
+zh:{vol:"語音音量",rate:"語音速度",sample:"這是目前的語音音量。"},
+ja:{vol:"音声の音量",rate:"音声の速さ",sample:"これが現在の音量です。"},
+es:{vol:"Volumen de la voz",rate:"Velocidad de la voz",sample:"Este es el volumen de la voz."},
+de:{vol:"Lautstärke der Stimme",rate:"Sprechtempo",sample:"So laut ist die Stimme jetzt."},
+nl:{vol:"Volume van de stem",rate:"Spreeksnelheid",sample:"Dit is het volume van de stem."}};
+for(const L in VOLT)Object.assign(T[L],VOLT[L]);
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1246,6 +1257,15 @@ setInterval(()=>{if(sky.open&&sky.mode==="chart")skyRefresh()},30000);
 
 
 /* ================= Text-to-speech ================= */
+
+let spkVol=Number(store.get("tmg_vol")||1),spkRate=Number(store.get("tmg_rate")||1);
+function volUI(){$("spkVol").value=spkVol;$("spkRate").value=spkRate;$("spkVolV").textContent=Math.round(spkVol*100)+"%";$("spkRateV").textContent=spkRate.toFixed(1)+"×"}
+let volT=0;
+for(const [id,key] of [["spkVol","tmg_vol"],["spkRate","tmg_rate"]]){
+  $(id).addEventListener("input",e=>{const v=Number(e.target.value);if(id==="spkVol")spkVol=v;else spkRate=v;store.set(key,String(v));volUI()});
+  $(id).addEventListener("change",()=>{clearTimeout(volT);volT=setTimeout(()=>speak(t("sample")),150)});
+}
+volUI();
 const SPK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const SPK_LANG={zh:"zh-TW",en:"en-GB",ja:"ja-JP",es:"es-ES",de:"de-DE",nl:"nl-NL"};
 // built-in pronunciation fixes; your say_instead/<lang>.txt on the website overrides these
@@ -1302,7 +1322,7 @@ async function speak(text,btn){
   const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
   setSpk(btn||null);
-  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=(l==="zh"||l==="ja")?0.95:1;
+  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
     if(i===parts.length-1){u.onend=()=>setSpk(null);u.onerror=()=>setSpk(null)}ss.speak(u)});
 }
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
