@@ -71,9 +71,23 @@ a{color:inherit}
   <h2>Sky</h2>
   <div class="grid" id="sky"></div>
 
-  <h2>Major peaks over 3,000 m</h2>
-  <div class="chips" id="peaks"></div>
-  <p class="note">Tap a peak (or anywhere on the map) to see its conditions. Peak positions are approximate.</p>
+  <style>
+  .prow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  #q{flex:1 1 200px;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .plist{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  .plist button{display:flex;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;gap:10px;align-items:center}
+  .plist .r{color:var(--mut);width:2.4em;text-align:right;flex:none;font-size:13px}
+  .plist .n{flex:1}.plist .n small{color:var(--mut);margin-left:6px}
+  .plist .h{font-weight:600;white-space:nowrap}
+  </style>
+  <h2>Peaks over 3,000 m <span id="pcount" class="note"></span></h2>
+  <div class="prow">
+    <input id="q" type="search" placeholder="Search, e.g. 玉山 or Jade" autocomplete="off">
+    <button id="reloadPeaks">Refresh list</button>
+    <button id="csvBtn">Download CSV</button>
+  </div>
+  <div class="plist" id="peaks"></div>
+  <p class="note" id="psrc">Tap a peak (or anywhere on the map) to see its conditions.</p>
 
   <h2>Emergency</h2>
   <p>Taiwan emergency: <b>119</b> (fire / rescue / ambulance) · <b>110</b> (police) · <b>112</b> (works from any mobile, even with no SIM or another network).<br>
@@ -98,14 +112,57 @@ let gps=null,last=null,lastFetch=0;
 
 const map=L.map("map",{zoomControl:true}).setView([23.7,121.0],8);
 L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap, © OpenStreetMap"}).addTo(map);
-PEAKS.forEach(p=>L.circleMarker([p[1],p[2]],{radius:6,color:"#fff",weight:2,fillColor:"#14281d",fillOpacity:1}).addTo(map).bindTooltip(p[0]+" "+p[3]+" m"));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let ALL=PEAKS.map(p=>({n:p[0],en:"",lat:p[1],lon:p[2],h:p[3]})),shown=[];
+const layer=L.layerGroup().addTo(map);
+function goPeak(p){map.setView([p.lat,p.lon],13);pick.setLatLng([p.lat,p.lon]).addTo(map);load(p.lat,p.lon,p.n+" ("+p.h+" m)",null,p.h)}
+function drawPeaks(){
+  layer.clearLayers();
+  ALL.forEach(p=>L.circleMarker([p.lat,p.lon],{radius:5,color:"#fff",weight:1.5,fillColor:"#14281d",fillOpacity:1,bubblingMouseEvents:false})
+    .bindTooltip(esc(p.n)+" "+p.h+" m").on("click",()=>goPeak(p)).addTo(layer));
+  $("pcount").textContent="· "+ALL.length+" peaks";
+  listPeaks();
+}
+function listPeaks(){
+  const q=$("q").value.trim().toLowerCase();
+  shown=ALL.filter(p=>!q||p.n.toLowerCase().includes(q)||p.en.toLowerCase().includes(q));
+  $("peaks").innerHTML=shown.length?shown.map((p,i)=>`<button data-i="${i}"><span class="r">${ALL.indexOf(p)+1}</span><span class="n">${esc(p.n)}${p.en?`<small>${esc(p.en)}</small>`:""}</span><span class="h">${p.h} m</span></button>`).join(""):`<p class="note" style="padding:12px">No peak matches “${esc(q)}”.</p>`;
+}
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"];
+async function fetchPeaks(force){
+  let c=null;try{c=JSON.parse(localStorage.getItem("tmg_peaks"))}catch(e){}
+  if(c&&c.list&&c.list.length&&!force){ALL=c.list;drawPeaks();$("psrc").textContent="Peak list from OpenStreetMap, saved on this phone "+new Date(c.t).toLocaleDateString("en-GB")+". Tap a peak or the map to see conditions.";if(Date.now()-c.t<30*864e5)return}
+  $("psrc").textContent="Downloading the 3,000 m peak list from OpenStreetMap…";
+  const qy='[out:json][timeout:60];node["natural"="peak"]["ele"~"^[3-9][0-9]{3}"](21.8,119.9,25.4,122.1);out body;';
+  for(const s of OVERPASS){
+    try{
+      const r=await fetch(s+"?data="+encodeURIComponent(qy));if(!r.ok)continue;
+      const d=await r.json();const out=[];
+      for(const e of d.elements||[]){const t=e.tags||{};const h=Math.round(parseFloat(String(t.ele).replace(",",".")));
+        const n=t.name||t["name:zh"]||t["name:zh-Hant"];if(!n||!(h>=3000&&h<4000))continue;
+        if(out.some(o=>o.n===n&&Math.abs(o.lat-e.lat)<0.005&&Math.abs(o.lon-e.lon)<0.005))continue;
+        out.push({n:String(n),en:String(t["name:en"]||""),lat:e.lat,lon:e.lon,h});}
+      if(!out.length)continue;
+      out.sort((a,b)=>b.h-a.h);ALL=out;drawPeaks();
+      try{localStorage.setItem("tmg_peaks",JSON.stringify({t:Date.now(),list:out}))}catch(e){}
+      $("psrc").textContent="Peak list from OpenStreetMap contributors (named peaks ≥3,000 m), updated today. Heights are as mapped and may differ slightly from official surveys.";
+      return;
+    }catch(e){}
+  }
+  $("psrc").textContent=(c?"Couldn't update; using the saved list.":"Couldn't reach OpenStreetMap; showing the 8 built-in peaks. Tap Refresh list when you have signal.");
+}
+$("q").addEventListener("input",listPeaks);
+$("reloadPeaks").addEventListener("click",()=>fetchPeaks(true));
+$("csvBtn").addEventListener("click",()=>{
+  const rows=[["rank","name","name_en","height_m","lat","lon"]].concat(ALL.map((p,i)=>[i+1,p.n,p.en,p.h,p.lat.toFixed(5),p.lon.toFixed(5)]));
+  const csv="﻿"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="taiwan_3000m_peaks.csv";document.body.appendChild(a);a.click();a.remove();
+});
 const me=L.circleMarker([0,0],{radius:9,color:"#fff",weight:3,fillColor:"#ff7a1a",fillOpacity:1});
 const acc=L.circle([0,0],{radius:0,color:"#ff7a1a",weight:1,fillOpacity:.1});
 const pick=L.circleMarker([0,0],{radius:8,color:"#ff7a1a",weight:3,fillOpacity:0});
 
-$("peaks").innerHTML=PEAKS.map((p,i)=>`<button data-i="${i}">${p[0]} · ${p[3]} m</button>`).join("");
-$("peaks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=PEAKS[b.dataset.i];
-  map.setView([p[1],p[2]],13);pick.setLatLng([p[1],p[2]]).addTo(map);load(p[1],p[2],p[0],null);});
+$("peaks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;goPeak(shown[b.dataset.i]);window.scrollTo({top:0,behavior:"smooth"})});
 map.on("click",e=>{pick.setLatLng(e.latlng).addTo(map);load(e.latlng.lat,e.latlng.lng,"Selected point",null);});
 
 function moon(date){
@@ -128,14 +185,16 @@ function snake(m,t,alt,rain){
 const lvl=s=>s<20?["Low","#3aa66a"]:s<50?["Moderate","#e0b422"]:s<75?["High","#ff7a1a"]:["Very high","#d62828"];
 const card=(t,v,sub)=>`<div class="c"><b>${t}</b><div class="big">${v}</div><i>${sub||""}</i></div>`;
 
-async function load(lat,lon,label,gpsAlt){
+async function load(lat,lon,label,gpsAlt,peakH){
   $("status").textContent="Fetching live conditions…";
-  const u="https://api.open-meteo.com/v1/forecast?latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+
+  const altSrc=peakH?"summit height":gpsAlt!=null?"from phone GPS":"terrain model";
+  if(peakH)gpsAlt=peakH;
+  const u=(peakH?"https://api.open-meteo.com/v1/forecast?elevation="+peakH+"&":"https://api.open-meteo.com/v1/forecast?")+"latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+
    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
    "&hourly=precipitation_probability&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2";
   try{
     const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);
-    const d=await r.json();last={d,lat,lon,label,gpsAlt,t:Date.now()};
+    const d=await r.json();last={d,lat,lon,label,gpsAlt,altSrc,t:Date.now()};
     try{localStorage.setItem("tmg_last",JSON.stringify(last))}catch(e){}
     render(last,false);
   }catch(e){
@@ -152,7 +211,7 @@ function render(o,stale){
   $("place").textContent=o.label+" · "+o.lat.toFixed(4)+", "+o.lon.toFixed(4);
   $("status").textContent=(stale?"OFFLINE – showing saved data from ":"Updated ")+new Date(o.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   $("readings").innerHTML=[
-    card("Altitude",Math.round(alt)+" m",o.gpsAlt!=null?"from phone GPS":"terrain model"),
+    card("Altitude",Math.round(alt)+" m",o.altSrc||(o.gpsAlt!=null?"from phone GPS":"terrain model")),
     card("Temperature",c.temperature_2m.toFixed(1)+" °C","feels like "+c.apparent_temperature.toFixed(1)+" °C"),
     card("Air pressure",Math.round(p)+" hPa","sea level ≈ 1013 hPa"),
     card("Oxygen",o2.toFixed(1)+" %","sea-level equivalent (air is always 20.9 % O₂)"),
@@ -189,6 +248,7 @@ function startGPS(){
   },err=>{$("status").textContent="GPS unavailable: "+err.message+". Tap a peak or the map instead."},{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
 }
 $("locBtn").addEventListener("click",()=>{pick.remove();if(gps){map.setView(gps,13);lastFetch=0}startGPS()});
+fetchPeaks(false);
 startGPS();
 }
 </script>
