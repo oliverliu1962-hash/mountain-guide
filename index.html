@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14281d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Taiwan Mountain Guide Dog</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* VOICE: calm field instrument, clear in bad weather
+   IDEA: an alpine trail-hut weather board
+   PICTURE: live topo map with you and the 3000 m peaks
+   COLOUR+TYPE: forest #14281d, snow white, warning orange #ff7a1a; Outfit + Inter
+   LAYOUT: map on top, readings grid, risk panel, peak chips */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0c1712);--card:light-dark(#fff,#15241c);--ink:light-dark(#10201a,#e9efe9);--mut:light-dark(#5a6b62,#9db0a5);--forest:#14281d;--acc:#ff7a1a;--line:light-dark(#dfe6e0,#24372c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.big{font-family:Outfit,Inter,system-ui,sans-serif}
+button{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--forest);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;line-height:1.1}
+header small{display:block;color:#b9cfc1;font-size:13px}
+header button{background:var(--acc);color:#111;border:0;font-weight:600}
+#map{height:42vh;min-height:260px;background:#cdd8cf}
+#status{font-size:13px;color:var(--mut);padding:8px 16px}
+</style>
+<header>
+  <div><h1>Taiwan Mountain Guide Dog</h1><small id="place">Locating…</small></div>
+  <button id="locBtn">Use my location</button>
+</header>
+<div id="map"></div>
+<div id="status">Waiting for GPS…</div>
+
+<style>
+.wrap{padding:4px 16px 20px;max-width:1100px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.c b{display:block;font-size:13px;color:var(--mut);font-weight:500}
+.c .big{font-size:26px;font-weight:600;line-height:1.15;white-space:nowrap}
+.c i{font-style:normal;font-size:13px;color:var(--mut)}
+h2{font-size:18px;margin:18px 0 8px}
+.risk{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.meter span{display:block;height:100%}
+.alerts div{border-left:4px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:8px;margin-bottom:8px}
+.alerts .ok{border-color:#3aa66a}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:13px;color:var(--mut)}
+a{color:inherit}
+</style>
+<div class="wrap">
+  <h2>Right here, right now</h2>
+  <div class="grid" id="readings"></div>
+
+  <h2>Safety alerts</h2>
+  <div class="alerts" id="alerts"><div class="ok">Loading…</div></div>
+
+  <h2>Wildlife risk (estimated)</h2>
+  <div class="risk" id="risk"></div>
+  <p class="note">There is no live hornet or snake sensor network in Taiwan. These scores are an estimate built from season, temperature, altitude, daylight, rain and wind. Treat them as a reminder to stay alert, not a guarantee.</p>
+
+  <h2>Sky</h2>
+  <div class="grid" id="sky"></div>
+
+  <h2>Major peaks over 3,000 m</h2>
+  <div class="chips" id="peaks"></div>
+  <p class="note">Tap a peak (or anywhere on the map) to see its conditions. Peak positions are approximate.</p>
+
+  <h2>Emergency</h2>
+  <p>Taiwan emergency: <b>119</b> (fire / rescue / ambulance) · <b>110</b> (police) · <b>112</b> (works from any mobile, even with no SIM or another network).<br>
+  Official warnings: <a href="https://www.cwa.gov.tw/V8/E/P/Warning/W26.html">CWA typhoon &amp; weather warnings</a> · <a href="https://www.cwa.gov.tw/V8/E/E/index.html">CWA earthquakes</a> · <a href="https://hike.taiwan.gov.tw/">Taiwan Hiking (mountain permits)</a></p>
+  <p class="note">Weather data: Open-Meteo (free, no key). Map: OpenTopoMap / OpenStreetMap contributors. Readings are model forecasts for your position, not a weather station on the mountain.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const PEAKS=[
+ ["玉山 Jade Mtn",23.4700,120.9573,3952],["雪山 Xue Mtn",24.3833,121.2317,3886],
+ ["秀姑巒山 Xiuguluan",23.4980,121.0590,3825],["南湖大山 Nanhu",24.3614,121.4389,3742],
+ ["奇萊主山 Qilai",24.0870,121.3240,3560],["大霸尖山 Dabajian",24.4594,121.2580,3492],
+ ["合歡山 Hehuan",24.1427,121.2729,3417],["北大武山 Beidawu",22.6267,120.7578,3092]];
+const $=id=>document.getElementById(id);
+const WMO={0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Rime fog",51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",71:"Light snow",73:"Snow",75:"Heavy snow",80:"Showers",81:"Heavy showers",82:"Violent showers",95:"Thunderstorm",96:"Thunderstorm + hail",99:"Severe thunderstorm"};
+const dirs=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const compass=d=>dirs[Math.round(d/22.5)%16];
+const hm=s=>s?s.slice(11,16):"–";
+let gps=null,last=null,lastFetch=0;
+
+const map=L.map("map",{zoomControl:true}).setView([23.7,121.0],8);
+L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap, © OpenStreetMap"}).addTo(map);
+PEAKS.forEach(p=>L.circleMarker([p[1],p[2]],{radius:6,color:"#fff",weight:2,fillColor:"#14281d",fillOpacity:1}).addTo(map).bindTooltip(p[0]+" "+p[3]+" m"));
+const me=L.circleMarker([0,0],{radius:9,color:"#fff",weight:3,fillColor:"#ff7a1a",fillOpacity:1});
+const acc=L.circle([0,0],{radius:0,color:"#ff7a1a",weight:1,fillOpacity:.1});
+const pick=L.circleMarker([0,0],{radius:8,color:"#ff7a1a",weight:3,fillOpacity:0});
+
+$("peaks").innerHTML=PEAKS.map((p,i)=>`<button data-i="${i}">${p[0]} · ${p[3]} m</button>`).join("");
+$("peaks").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const p=PEAKS[b.dataset.i];
+  map.setView([p[1],p[2]],13);pick.setLatLng([p[1],p[2]]).addTo(map);load(p[1],p[2],p[0],null);});
+map.on("click",e=>{pick.setLatLng(e.latlng).addTo(map);load(e.latlng.lat,e.latlng.lng,"Selected point",null);});
+
+function moon(date){
+  const f=(((date.getTime()/86400000+2440587.5)-2451550.1)/29.530588853)%1;const a=(f+1)%1;
+  const names=["New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous","Last quarter","Waning crescent"];
+  return {name:names[Math.round(a*8)%8],illum:Math.round((1-Math.cos(2*Math.PI*a))/2*100),age:(a*29.53).toFixed(1)};
+}
+function hornet(m,t,alt,day,rain,wind){
+  const mf=[.1,.1,.2,.3,.45,.6,.8,.95,1,1,.7,.3][m];
+  const tf=t<10?0:t<15?.2:t<20?.6:t<=32?1:.8;
+  const af=alt<1500?1:alt<2500?.6:alt<3000?.25:.1;
+  return Math.round(100*mf*tf*af*(day?1:.2)*(rain>0.5?.4:1)*(wind>30?.6:1));
+}
+function snake(m,t,alt,rain){
+  const mf=[.05,.05,.3,.6,.85,1,1,1,.9,.7,.35,.1][m];
+  const tf=t<12?.05:t<18?.4:t<=32?1:.7;
+  const af=alt<1000?1:alt<2000?.7:alt<2500?.35:.1;
+  return Math.round(100*mf*tf*af*(rain>2?.7:1));
+}
+const lvl=s=>s<20?["Low","#3aa66a"]:s<50?["Moderate","#e0b422"]:s<75?["High","#ff7a1a"]:["Very high","#d62828"];
+const card=(t,v,sub)=>`<div class="c"><b>${t}</b><div class="big">${v}</div><i>${sub||""}</i></div>`;
+
+async function load(lat,lon,label,gpsAlt){
+  $("status").textContent="Fetching live conditions…";
+  const u="https://api.open-meteo.com/v1/forecast?latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+
+   "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
+   "&hourly=precipitation_probability&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2";
+  try{
+    const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();last={d,lat,lon,label,gpsAlt,t:Date.now()};
+    try{localStorage.setItem("tmg_last",JSON.stringify(last))}catch(e){}
+    render(last,false);
+  }catch(e){
+    let c=null;try{c=JSON.parse(localStorage.getItem("tmg_last"))}catch(_){}
+    if(c){render(c,true)}else{$("status").textContent="No connection and no saved data yet. ("+e.message+")"}
+  }
+}
+
+function render(o,stale){
+  const d=o.d,c=d.current,dy=d.daily,alt=o.gpsAlt??d.elevation;
+  const p=c.surface_pressure,o2=(0.2095*p/1013.25*100);
+  const now=new Date(),m=now.getMonth();
+  const h=new Date().getHours();const pp=d.hourly.precipitation_probability.slice(h,h+6);
+  $("place").textContent=o.label+" · "+o.lat.toFixed(4)+", "+o.lon.toFixed(4);
+  $("status").textContent=(stale?"OFFLINE – showing saved data from ":"Updated ")+new Date(o.t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  $("readings").innerHTML=[
+    card("Altitude",Math.round(alt)+" m",o.gpsAlt!=null?"from phone GPS":"terrain model"),
+    card("Temperature",c.temperature_2m.toFixed(1)+" °C","feels like "+c.apparent_temperature.toFixed(1)+" °C"),
+    card("Air pressure",Math.round(p)+" hPa","sea level ≈ 1013 hPa"),
+    card("Oxygen",o2.toFixed(1)+" %","sea-level equivalent (air is always 20.9 % O₂)"),
+    card("Humidity",c.relative_humidity_2m+" %",""),
+    card("Precipitation",c.precipitation+" mm","next 6 h chance up to "+Math.max(0,...pp)+" %"),
+    card("Wind",Math.round(c.wind_speed_10m)+" km/h",compass(c.wind_direction_10m)+" ("+c.wind_direction_10m+"°), gusts "+Math.round(c.wind_gusts_10m)),
+    card("Sky",WMO[c.weather_code]||"Code "+c.weather_code,"UV max today "+dy.uv_index_max[0])
+  ].join("");
+  const al=[];
+  if(c.weather_code>=95)al.push("Thunderstorm: get off ridges and summits now.");
+  if(c.weather_code===45||c.weather_code===48)al.push("Fog: high risk of losing the trail. Use GPS track and stay together.");
+  if(dy.precipitation_sum[0]>=200)al.push("Torrential rain forecast (≥200 mm/day): severe landslide and flash-flood danger. Consider turning back.");
+  else if(dy.precipitation_sum[0]>=80)al.push("Heavy rain forecast (≥80 mm/day): watch for rockfall, landslides and rising streams.");
+  if(c.wind_gusts_10m>=60)al.push("Strong gusts ("+Math.round(c.wind_gusts_10m)+" km/h): dangerous on exposed ridges.");
+  if(c.apparent_temperature<=5)al.push("Cold: feels like "+c.apparent_temperature.toFixed(0)+" °C. Hypothermia risk if wet; add layers.");
+  if(o2<70)al.push("Thin air: watch for altitude sickness (headache, nausea, dizziness). Descend if it gets worse.");
+  $("alerts").innerHTML=al.length?al.map(a=>`<div>${a}</div>`).join(""):`<div class="ok">No weather warnings from the forecast. Still check CWA for typhoon or earthquake news.</div>`;
+  const hs=hornet(m,c.temperature_2m,alt,c.is_day,c.precipitation,c.wind_speed_10m),ss=snake(m,c.temperature_2m,alt,c.precipitation);
+  const rk=(t,s,tip)=>{const[l,col]=lvl(s);return `<div class="c"><b>${t}</b><div class="big" style="color:${col}">${l}</div><div class="meter"><span style="width:${s}%;background:${col}"></span></div><i>${tip}</i></div>`};
+  $("risk").innerHTML=rk("Hornets (Vespa)",hs,"Peak season Aug–Oct. Wear dark-free, plain clothes, no perfume. If attacked, cover head and run 50 m+ away; don't swat.")+
+    rk("Snakes",ss,"Most active in warm months below 2,000 m. Watch steps, use a stick. If bitten: stay calm, keep the limb still, call 119, note the snake's look.");
+  const mn=moon(now);
+  $("sky").innerHTML=[card("Sunrise",hm(dy.sunrise[0]),"tomorrow "+hm(dy.sunrise[1])),card("Sunset",hm(dy.sunset[0]),"plan to be off exposed ground"),
+    card("Moon",mn.name,mn.illum+" % lit, age "+mn.age+" d"),card("Today",Math.round(dy.temperature_2m_min[0])+"–"+Math.round(dy.temperature_2m_max[0])+" °C","rain total "+dy.precipitation_sum[0]+" mm")].join("");
+}
+
+function startGPS(){
+  if(!navigator.geolocation){$("status").textContent="This browser has no GPS access.";return}
+  navigator.geolocation.watchPosition(pos=>{
+    const{latitude:la,longitude:lo,altitude:al,accuracy:ac}=pos.coords;gps=[la,lo];
+    me.setLatLng(gps).addTo(map);acc.setLatLng(gps).setRadius(ac).addTo(map);
+    const moved=!last||Math.hypot(la-last.lat,lo-last.lon)>0.01;
+    if(moved||Date.now()-lastFetch>600000){lastFetch=Date.now();map.setView(gps,13);load(la,lo,"You are here (±"+Math.round(ac)+" m)",al)}
+  },err=>{$("status").textContent="GPS unavailable: "+err.message+". Tap a peak or the map instead."},{enableHighAccuracy:true,maximumAge:30000,timeout:20000});
+}
+$("locBtn").addEventListener("click",()=>{pick.remove();if(gps){map.setView(gps,13);lastFetch=0}startGPS()});
+startGPS();
+}
+</script>
+</body>
+</html>
