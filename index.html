@@ -1323,20 +1323,18 @@ function speak(text,btn){ // must stay synchronous: iPhone only allows speech st
   if(!("speechSynthesis" in window)){spkMsg("noTTS");return}
   const ss=speechSynthesis;
   if(ss.speaking&&btn&&spkBtn===btn){ss.cancel();setSpk(null);return}
-  if(ss.speaking||ss.pending)ss.cancel();
-  try{ss.resume()}catch(e){}
+  if(ss.speaking)ss.cancel();
+  if(ss.paused)try{ss.resume()}catch(e){}
   const l=LANG;if(!sayFile[l])loadSayFile(l);
   const v=pickVoice(l);if(!v&&ss.getVoices().length)spkMsg("noVoice");else spkMsg(null);
   const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
   setSpk(btn||null);
-  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
+  parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v&&!IOS)u.voice=v;UTT.push(u);if(UTT.length>60)UTT.splice(0,30);u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
     if(i===parts.length-1){u.onend=()=>setSpk(null);u.onerror=()=>setSpk(null)}ss.speak(u)});
 }
-// iPhone: "unlock" speech on the first tap so automatic alerts can speak later
-let ttsUnlocked=false;
-function unlockTTS(){if(ttsUnlocked||!("speechSynthesis" in window))return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang=SPK_LANG[LANG];speechSynthesis.speak(u)}catch(e){}}
-document.addEventListener("touchend",unlockTTS,{once:true,passive:true});document.addEventListener("click",unlockTTS,{once:true});
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const UTT=[]; // keep utterances referenced (iOS can drop them otherwise)
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
 if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>speechSynthesis.getVoices())}
 // a speaker button beside each section heading
