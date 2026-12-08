@@ -38,6 +38,11 @@ header small{display:block;color:#b9cfc1;font-size:13px}
 .seg button{border:0;border-radius:0;background:transparent;color:#d7e4db;padding:0 11px;min-width:44px}
 .seg button[aria-pressed=true]{background:#fff;color:var(--forest);font-weight:600}
 #locBtn{background:var(--acc);color:#111;border:0;font-weight:600}
+.vctl{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:2px 18px}
+.vctl label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:13px;color:#d7e4db}
+.vctl span{min-width:7.5em}
+.vctl input{flex:1;min-width:0;accent-color:#ff7a1a;height:28px}
+.vctl b{width:3.2em;text-align:right;font-weight:600;color:#fff}
 #map{height:42vh;min-height:260px;background:#cdd8cf}
 #status{font-size:13px;color:var(--mut);padding:8px 16px}
 </style>
@@ -48,6 +53,10 @@ header small{display:block;color:#b9cfc1;font-size:13px}
       <button data-lang="zh">中文</button><button data-lang="en">EN</button><button data-lang="ja">日本語</button><button data-lang="es">ES</button><button data-lang="de">DE</button><button data-lang="nl">NL</button>
     </div>
     <button id="locBtn" data-i="useLoc">Use my location</button>
+  </div>
+  <div class="vctl">
+    <label><span data-i="vol">Voice volume</span><input type="range" id="spkVol" min="0.1" max="1" step="0.1"><b id="spkVolV"></b></label>
+    <label><span data-i="rate">Voice speed</span><input type="range" id="spkRate" min="0.6" max="1.4" step="0.1"><b id="spkRateV"></b></label>
   </div>
 </header>
 <div id="map"></div>
@@ -77,8 +86,6 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <div class="alerts" id="alerts"></div>
   <div class="lead"><label for="leadSel" data-i="leadLbl">Warn me before sunset:</label><select id="leadSel"></select></div>
   <label class="lead" style="margin-top:6px"><input type="checkbox" id="autoSpk" style="width:22px;height:22px"><span data-i="autoSpk">Speak new alerts aloud automatically</span></label>
-  <div class="lead" style="margin-top:6px;min-height:44px"><label for="spkVol" data-i="vol" style="min-width:9em">Voice volume</label><input type="range" id="spkVol" min="0.1" max="1" step="0.1" style="flex:1;min-width:140px;accent-color:#ff7a1a"><span id="spkVolV" style="width:3.5em;text-align:right"></span></div>
-  <div class="lead" style="min-height:44px"><label for="spkRate" data-i="rate" style="min-width:9em">Voice speed</label><input type="range" id="spkRate" min="0.6" max="1.4" step="0.1" style="flex:1;min-width:140px;accent-color:#ff7a1a"><span id="spkRateV" style="width:3.5em;text-align:right"></span></div>
   <p class="note" id="spkMsg" hidden></p>
 
   <h2 data-i="hNow">Right here, right now</h2>
