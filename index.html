@@ -76,6 +76,11 @@ a{color:inherit}
   <h2 data-i="hNow">Right here, right now</h2>
   <div class="grid" id="readings"></div>
 
+  <h2 data-i="hAir">Air quality</h2>
+  <div class="grid" id="air"></div>
+  <div class="risk" style="margin-top:10px"><div id="uvBox"></div><div id="acid"></div></div>
+  <p class="note" data-i="airNote"></p>
+
   <style>
   #trkStart{background:var(--forest);color:#fff;border-color:var(--forest)}
   .rec{color:#d62828;font-weight:600}
@@ -310,6 +315,39 @@ ja:{app:"台湾山岳ガイド",useLoc:"現在地",locating:"位置を取得中�
  emerg:`緊急通報：<b>119</b>（消防・救助・救急）· <b>110</b>（警察）· <b>112</b>（SIM なしでも、どの携帯からも発信可）。<br>公式情報：<a href="https://www.cwa.gov.tw/V8/E/P/Warning/W26.html">中央気象署 警報（英語）</a> · <a href="https://www.cwa.gov.tw/V8/E/E/index.html">地震情報（英語）</a> · <a href="https://hike.taiwan.gov.tw/">台湾登山申請</a>`,
  dataNote:"気象：Open-Meteo（無料）。地図：OpenTopoMap／OpenStreetMap 協力者。数値はその地点のモデル予報で、山の観測所の実測値ではありません。"
 }};
+
+const AIRT={
+en:{hAir:"Air quality & UV",aqi:"Air quality index (US AQI)",aqCat:["Good","Moderate","Unhealthy for sensitive groups","Unhealthy","Very unhealthy","Hazardous"],aqNone:"Not available right now",
+ pmFine:"fine particles",pmCoarse:"coarse particles",dust:d=>`incl. dust ${d} µg/m³`,o3:"Ozone O₃",no2:"Nitrogen dioxide NO₂",so2:"Sulphur dioxide SO₂",co:"Carbon monoxide CO",
+ airNote:"Particles (PM2.5, PM10) are measured by weight per cubic metre (µg/m³), not ppm. Gases are converted to ppb / ppm using the local air pressure and temperature. Source: Copernicus CAMS forecast via Open-Meteo – a coarse regional model, so summit air is usually cleaner than shown.",
+ acid:"Acid rain (estimated)",noRain:"No rain expected",acidLv:["Low","Moderate","High"],
+ acidTip:"Estimated from the rain forecast and acid-forming gases (SO₂, NO₂). Taiwan stopped publishing real-time rain pH in 2022, so this is not a measurement. Don't drink rainwater; rinse skin and gear after heavy rain in polluted air.",
+ aqBad:n=>`Unhealthy air (AQI ${n}): take it easy on steep climbs; sensitive people should consider a mask.`,aqSens:n=>`Air quality AQI ${n}: unhealthy for sensitive groups (asthma, heart or lung conditions).`},
+zh:{hAir:"空氣品質與紫外線",aqi:"空氣品質指標（AQI）",aqCat:["良好","普通","對敏感族群不健康","對所有族群不健康","非常不健康","危害"],aqNone:"暫時無資料",
+ pmFine:"細懸浮微粒",pmCoarse:"懸浮微粒",dust:d=>`含沙塵 ${d} µg/m³`,o3:"臭氧 O₃",no2:"二氧化氮 NO₂",so2:"二氧化硫 SO₂",co:"一氧化碳 CO",
+ airNote:"懸浮微粒（PM2.5、PM10）以每立方公尺重量（µg/m³）計算，無法用 ppm 表示。氣體已依當地氣壓與氣溫換算為 ppb／ppm。資料來源：哥白尼 CAMS 模式預報（經 Open-Meteo），屬區域性粗網格，山頂空氣通常比顯示值更乾淨。",
+ acid:"酸雨（估計）",noRain:"預報無雨",acidLv:["低","中","高"],
+ acidTip:"依降雨預報與致酸氣體（SO₂、NO₂）估算。環境部自 2022 年起已停止發布即時雨水 pH，因此這不是實測值。請勿飲用雨水；在空污下遇大雨後，請沖洗皮膚與裝備。",
+ aqBad:n=>`空氣品質不良（AQI ${n}）：陡坡請放慢步調，敏感族群建議配戴口罩。`,aqSens:n=>`AQI ${n}：對敏感族群不健康（氣喘、心肺疾病者請注意）。`},
+ja:{hAir:"大気質と紫外線",aqi:"大気質指数（US AQI）",aqCat:["良い","並","敏感な人に不健康","不健康","非常に不健康","危険"],aqNone:"現在データなし",
+ pmFine:"微小粒子状物質",pmCoarse:"粒子状物質",dust:d=>`うち黄砂など ${d} µg/m³`,o3:"オゾン O₃",no2:"二酸化窒素 NO₂",so2:"二酸化硫黄 SO₂",co:"一酸化炭素 CO",
+ airNote:"粒子（PM2.5・PM10）は1立方メートルあたりの重さ（µg/m³）で表し、ppmでは表せません。気体は現地の気圧と気温で ppb／ppm に換算しています。出典：コペルニクス CAMS 予報（Open-Meteo 経由）。粗い地域モデルのため、山頂の空気は通常これよりきれいです。",
+ acid:"酸性雨（推定）",noRain:"雨の予報なし",acidLv:["低い","中程度","高い"],
+ acidTip:"降水予報と酸性化ガス（SO₂・NO₂）から推定。台湾では2022年に雨水pHのリアルタイム公表が終了したため、実測値ではありません。雨水は飲まず、汚れた空気の中で大雨にあたったら肌や装備を洗い流してください。",
+ aqBad:n=>`大気質が悪い（AQI ${n}）：急登はペースを落とし、敏感な方はマスクを。`,aqSens:n=>`AQI ${n}：敏感な人（ぜんそく・心肺疾患など）には不健康なレベル。`}};
+for(const L in AIRT)Object.assign(T[L],AIRT[L]);
+
+const UVT={
+en:{uv:"Ultraviolet (UV index)",uvCat:["Low","Moderate","High","Very high","Extreme"],uvPeak:(v,c,h)=>`Today's peak ${v} (${c}) around ${h}:00.`,
+ uvAdv:["Minimal risk. Sunglasses on bright days.","Hat, sunglasses and SPF 30+ sunscreen; seek shade around midday.","Limit sun 10:00–14:00; SPF 30+ reapplied every 2 h, long sleeves.","Fair skin can burn in about 15 minutes: cover up, SPF 50+, UV-blocking sunglasses.","Fair skin can burn in under 10 minutes: avoid midday sun on open ridges, cover all skin, SPF 50+, wraparound sunglasses."],
+ uvAlt:"UV rises about 10% per 1,000 m of altitude, and fresh snow reflects up to 80%, so high peaks can be stronger than the forecast.",uvAlert:n=>`Very strong UV (index ${n}): cover skin, SPF 50+ and sunglasses; snow blindness is possible on snow.`},
+zh:{uv:"紫外線（UV 指數）",uvCat:["低量級","中量級","高量級","過量級","危險級"],uvPeak:(v,c,h)=>`今日最高 ${v}（${c}），約 ${h} 時。`,
+ uvAdv:["風險低。晴天請戴太陽眼鏡。","戴帽子、太陽眼鏡，擦 SPF 30 以上防曬；中午盡量待在陰影處。","10–14 時減少曝曬；SPF 30 以上防曬每 2 小時補擦，穿長袖。","皮膚白皙者約 15 分鐘就可能曬傷：全身遮蔽、SPF 50 以上、抗 UV 太陽眼鏡。","皮膚白皙者不到 10 分鐘就可能曬傷：避免中午在開闊稜線停留，全身遮蔽、SPF 50 以上、包覆式太陽眼鏡。"],
+ uvAlt:"海拔每升高 1,000 公尺，紫外線約增加 10%；新雪可反射高達 80%，高山上可能比預報更強。",uvAlert:n=>`紫外線極強（指數 ${n}）：遮蔽皮膚、擦 SPF 50 以上並戴太陽眼鏡；雪地可能造成雪盲。`},
+ja:{uv:"紫外線（UVインデックス）",uvCat:["弱い","中程度","強い","非常に強い","極端に強い"],uvPeak:(v,c,h)=>`今日の最大 ${v}（${c}）、${h}時ごろ。`,
+ uvAdv:["リスクは低め。晴れた日はサングラスを。","帽子・サングラス・SPF30以上の日焼け止め。日中は日陰を利用。","10〜14時は日差しを避け、SPF30以上を2時間ごとに塗り直し、長袖を。","色白の人は約15分で日焼けすることも：肌を覆い、SPF50以上、UVカットのサングラスを。","色白の人は10分未満で日焼けすることも：日中の開けた稜線は避け、肌を全て覆い、SPF50以上、顔を覆うサングラスを。"],
+ uvAlt:"紫外線は標高1,000 mごとに約10%強くなり、新雪は最大80%を反射します。高山では予報より強いことがあります。",uvAlert:n=>`紫外線が非常に強い（指数 ${n}）：肌を覆い、SPF50以上とサングラスを。雪上では雪目に注意。`}};
+for(const L in UVT)Object.assign(T[L],UVT[L]);
 const LOC={en:"en-GB",zh:"zh-TW",ja:"ja-JP"};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let LANG=store.get("tmg_lang")||(/^ja/i.test(navigator.language)?"ja":/^zh/i.test(navigator.language)?"zh":"en");
@@ -414,10 +452,12 @@ async function load(lat,lon,label,gpsAlt,peakH){
   if(peakH)gpsAlt=peakH;
   const u="https://api.open-meteo.com/v1/forecast?"+(peakH?"elevation="+peakH+"&":"")+"latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+
    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day"+
-   "&hourly=precipitation_probability&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2";
+   "&hourly=precipitation_probability,uv_index&daily=sunrise,sunset,precipitation_sum,temperature_2m_min,temperature_2m_max,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2";
   try{
-    const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);
-    const d=await r.json();last={d,lat,lon,label,gpsAlt,altSrc,t:Date.now(),stale:false};
+    const ua="https://air-quality-api.open-meteo.com/v1/air-quality?latitude="+lat.toFixed(4)+"&longitude="+lon.toFixed(4)+"&current=us_aqi,pm2_5,pm10,dust,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide&timezone=Asia%2FTaipei";
+    const [r,ra]=await Promise.all([fetch(u),fetch(ua).catch(()=>null)]);if(!r.ok)throw new Error("HTTP "+r.status);
+    let aq=null;try{if(ra&&ra.ok)aq=await ra.json()}catch(e){}
+    const d=await r.json();last={d,aq,lat,lon,label,gpsAlt,altSrc,t:Date.now(),stale:false};
     store.set("tmg_last",JSON.stringify(last));
     render();
   }catch(e){
@@ -426,6 +466,37 @@ async function load(lat,lon,label,gpsAlt,peakH){
   }
 }
 const lbl=o=>o.label&&o.label.p?pname(o.label.p)+" ("+o.label.p.h+" m)":o.label&&o.label.k?t(o.label.k,...(o.label.a||[])):String(o.label||"");
+
+const AQCOL=["#3aa66a","#e0b422","#ff7a1a","#d62828","#8f3f97","#7e0023"];
+function renderAir(aq,aqi,tc,pres,pp,rainDay,rainNow){
+  if(!aq){$("air").innerHTML=card(t("aqi"),"—",t("aqNone"));$("acid").innerHTML="";return}
+  const ppb=(v,mw)=>v==null?null:v*1e3*8.314*(tc+273.15)/(mw*pres*100);
+  const f=(v,dg)=>v==null?"—":Number(v).toFixed(dg);
+  const cat=aqi==null?null:aqi<=50?0:aqi<=100?1:aqi<=150?2:aqi<=200?3:aqi<=300?4:5;
+  const o3=ppb(aq.ozone,48.00),no2=ppb(aq.nitrogen_dioxide,46.01),so2=ppb(aq.sulphur_dioxide,64.07),co=ppb(aq.carbon_monoxide,28.01);
+  $("air").innerHTML=[
+    card(t("aqi"),aqi==null?"—":String(aqi),cat==null?"":t("aqCat")[cat],cat==null?"":"color:"+AQCOL[cat]),
+    card("PM2.5",f(aq.pm2_5,0)+" µg/m³",t("pmFine")),
+    card("PM10",f(aq.pm10,0)+" µg/m³",t("pmCoarse")+(aq.dust>=1?" · "+t("dust",f(aq.dust,0)):"")),
+    card(t("o3"),f(o3,0)+" ppb",f(aq.ozone,0)+" µg/m³"),
+    card(t("no2"),f(no2,1)+" ppb",f(aq.nitrogen_dioxide,1)+" µg/m³"),
+    card(t("so2"),f(so2,1)+" ppb",f(aq.sulphur_dioxide,1)+" µg/m³"),
+    card(t("co"),f(co==null?null:co/1000,2)+" ppm",f(aq.carbon_monoxide,0)+" µg/m³")
+  ].join("");
+  const rainSoon=rainNow>0||rainDay>=1||(pp.length&&Math.max(...pp)>=50);
+  const idx=(so2||0)/2+(no2||0)/10,lv=idx<0.5?0:idx<1.5?1:2,col=["#3aa66a","#e0b422","#ff7a1a"][lv];
+  const w=rainSoon?Math.min(100,Math.round(15+idx*40)):0;
+  $("acid").innerHTML=`<div class="c" style="height:100%"><b>${t("acid")}</b><div class="big" style="color:${rainSoon?col:"var(--mut)"}">${rainSoon?t("acidLv")[lv]:t("noRain")}</div><div class="meter"><span style="width:${w}%;background:${col}"></span></div><i>${t("acidTip")}</i></div>`;
+}
+
+const UVCOL=["#3aa66a","#e0b422","#ff7a1a","#d62828","#8f3f97"];
+const uvC=v=>v<3?0:v<6?1:v<8?2:v<11?3:4;
+function renderUV(now,day){
+  if(now==null){$("uvBox").innerHTML="";return}
+  let pk=-1,ph=0;day.forEach((v,i)=>{if(v!=null&&v>pk){pk=v;ph=i}});
+  const c=uvC(now),pc=uvC(Math.max(pk,0));
+  $("uvBox").innerHTML=`<div class="c" style="height:100%"><b>${t("uv")}</b><div class="big" style="color:${UVCOL[c]}">${now.toFixed(1)} · ${t("uvCat")[c]}</div><div class="meter"><span style="width:${Math.min(100,now/11*100)}%;background:${UVCOL[c]}"></span></div><i>${pk>=0?t("uvPeak",pk.toFixed(1),t("uvCat")[pc],ph)+" ":""}${t("uvAdv")[pc]} ${t("uvAlt")}</i></div>`;
+}
 let sunBuzzDay="";
 function render(){
   if(!last)return;
@@ -459,6 +530,12 @@ function render(){
   if(c.wind_gusts_10m>=60)al.push(["",t("gust",Math.round(c.wind_gusts_10m))]);
   if(c.apparent_temperature<=5)al.push(["",t("cold",c.apparent_temperature.toFixed(0))]);
   if(o2<70)al.push(["",t("thin")]);
+  const aq=o.aq&&o.aq.current,aqi=aq&&aq.us_aqi!=null?Math.round(aq.us_aqi):null;
+  if(aqi!=null){if(aqi>150)al.push(["red",t("aqBad",aqi)]);else if(aqi>100)al.push(["",t("aqSens",aqi)])}
+  const uvs=(d.hourly.uv_index||[]).slice(0,24),uvNow=uvs[hr];
+  if(uvNow!=null&&uvNow>=8)al.push(["red",t("uvAlert",uvNow.toFixed(0))]);
+  renderAir(aq,aqi,c.temperature_2m,p,pp,dy.precipitation_sum[0],c.precipitation);
+  renderUV(uvNow,uvs);
   $("alerts").innerHTML=al.length?al.map(a=>`<div class="${a[0]}">${esc(a[1])}</div>`).join(""):`<div class="ok">${esc(t("noAlert"))}</div>`;
   // Wildlife
   const hs=hornet(m,c.temperature_2m,alt,c.is_day,c.precipitation,c.wind_speed_10m),sn=snake(m,c.temperature_2m,alt,c.precipitation);
