@@ -1,0 +1,5 @@
+# Taiwan-berggids – uitspraakcorrecties (say_instead)
+# Eén per regel: origineel=wat er gezegd moet worden. Regels die met # beginnen zijn opmerkingen.
+# Deze correcties gaan voor de ingebouwde correcties van de app.
+Yushan=Joe-sjan
+Xueshan=Sjuu-e-sjan
