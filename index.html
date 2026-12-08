@@ -1270,7 +1270,7 @@ function volUI(){$("spkVol").value=spkVol;$("spkRate").value=spkRate;$("spkVolV"
 let volT=0;
 for(const [id,key] of [["spkVol","tmg_vol"],["spkRate","tmg_rate"]]){
   $(id).addEventListener("input",e=>{const v=Number(e.target.value);if(id==="spkVol")spkVol=v;else spkRate=v;store.set(key,String(v));volUI()});
-  $(id).addEventListener("change",()=>{clearTimeout(volT);volT=setTimeout(()=>speak(t("sample")),150)});
+  $(id).addEventListener("change",()=>speak(t("sample")));
 }
 volUI();
 const SPK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
@@ -1319,12 +1319,13 @@ function pickVoice(l){
 }
 let spkBtn=null;
 function spkMsg(k){const el=$("spkMsg");if(!k){el.hidden=true;return}el.hidden=false;el.textContent=t(k)}
-async function speak(text,btn){
+function speak(text,btn){ // must stay synchronous: iPhone only allows speech started directly by a tap
   if(!("speechSynthesis" in window)){spkMsg("noTTS");return}
   const ss=speechSynthesis;
   if(ss.speaking&&btn&&spkBtn===btn){ss.cancel();setSpk(null);return}
-  ss.cancel();
-  const l=LANG;await loadSayFile(l);
+  if(ss.speaking||ss.pending)ss.cancel();
+  try{ss.resume()}catch(e){}
+  const l=LANG;if(!sayFile[l])loadSayFile(l);
   const v=pickVoice(l);if(!v&&ss.getVoices().length)spkMsg("noVoice");else spkMsg(null);
   const parts=prepSpeech(text,l).split(/(?<=[。．！？!?]|\.(?!\d))\s*/).flatMap(x=>x.length>180?x.split(/(?<=[，,、；;])\s*/):[x]).filter(x=>/[\p{L}\p{N}]/u.test(x));
   if(!parts.length)return;
@@ -1332,8 +1333,12 @@ async function speak(text,btn){
   parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=SPK_LANG[l];if(v)u.voice=v;u.rate=((l==="zh"||l==="ja")?0.95:1)*spkRate;u.volume=spkVol;
     if(i===parts.length-1){u.onend=()=>setSpk(null);u.onerror=()=>setSpk(null)}ss.speak(u)});
 }
+// iPhone: "unlock" speech on the first tap so automatic alerts can speak later
+let ttsUnlocked=false;
+function unlockTTS(){if(ttsUnlocked||!("speechSynthesis" in window))return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang=SPK_LANG[LANG];speechSynthesis.speak(u)}catch(e){}}
+document.addEventListener("touchend",unlockTTS,{once:true,passive:true});document.addEventListener("click",unlockTTS,{once:true});
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
-if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>{})}
+if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>speechSynthesis.getVoices())}
 // a speaker button beside each section heading
 const SPK_SECTIONS={hAlerts:["alerts"],hNow:["readings"],hAir:["air","uvBox","acid"],hTrack:["trkStats"],hCwa:["cwaWarn","cwaEq"],hRisk:["risk"],hSky:["sky"]};
 for(const k in SPK_SECTIONS){
@@ -1375,11 +1380,11 @@ function applyLang(){
   if(window.speechSynthesis)speechSynthesis.cancel();spkMsg(null);$("skySpk").setAttribute("aria-label",t("spk"));
   if(sky.open){skyTop();skyInfo();skyList();skyDraw()}
 }
-document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;LANG=b.dataset.lang;store.set("tmg_lang",LANG);applyLang()});
+document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;LANG=b.dataset.lang;store.set("tmg_lang",LANG);applyLang();loadSayFile(LANG)});
 $("leadSel").addEventListener("change",e=>{store.set("tmg_lead",e.target.value);render()});
 
 /* ================= Start ================= */
-say("status","waitGps");say("psrc","psTap");
+say("status","waitGps");say("psrc","psTap");loadSayFile(LANG);
 applyLang();
 offInfo("");
 fetchPeaks(false);
