@@ -1,0 +1,5 @@
+# Guia das montanhas de Taiwan – correções de pronúncia (say_instead)
+# Uma por linha: original=o que deve ser dito. As linhas que começam por # são comentários.
+# Estas correções têm prioridade sobre as incluídas na app.
+Yushan=Iu-chan
+Xueshan=Chué-chan

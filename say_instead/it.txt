@@ -1,0 +1,5 @@
+# Guida alle montagne di Taiwan – correzioni di pronuncia (say_instead)
+# Una per riga: originale=cosa dire. Le righe che iniziano con # sono commenti.
+# Queste correzioni hanno la precedenza su quelle integrate nell'app.
+Yushan=Iù-sciàn
+Xueshan=Sciué-sciàn

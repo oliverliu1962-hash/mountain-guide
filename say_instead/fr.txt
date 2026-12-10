@@ -1,0 +1,5 @@
+# Guide des montagnes de Taïwan – corrections de prononciation (say_instead)
+# Une par ligne : original=ce qu'il faut dire. Les lignes commençant par # sont des commentaires.
+# Ces corrections priment sur celles intégrées à l'appli.
+Yushan=Iou-chane
+Xueshan=Chué-chane
