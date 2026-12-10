@@ -36,6 +36,19 @@ self.addEventListener("fetch",e=>{
     })());
     return;
   }
+  // 3D terrain tiles: saved copy first, keep what you have viewed or saved for offline use
+  if(url.startsWith("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/")){
+    e.respondWith((async()=>{
+      const c=await caches.open(TILES),hit=await c.match(url);if(hit)return hit;
+      try{const r=await fetch(req);if(r.ok)c.put(url,r.clone());return r}catch(err){return new Response("",{status:504})}
+    })());
+    return;
+  }
+  // 3D map library: saved copy first
+  if(url.startsWith("https://unpkg.com/maplibre-gl@")){
+    e.respondWith((async()=>{const c=await caches.open(SHELL),hit=await c.match(url);if(hit)return hit;const r=await fetch(req);if(r.ok||r.type==="opaque")c.put(url,r.clone());return r})());
+    return;
+  }
   // Leaflet library: saved copy first
   if(url.startsWith("https://unpkg.com/leaflet@1.9.4/")){
     e.respondWith(caches.match(url).then(h=>h||fetch(req)));

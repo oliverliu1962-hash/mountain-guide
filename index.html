@@ -44,6 +44,7 @@ header small{display:block;color:#b9cfc1;font-size:13px}
 .vctl input{flex:1;min-width:0;accent-color:#ff7a1a;height:28px}
 .vctl b{width:3.2em;text-align:right;font-weight:600;color:#fff}
 #map{height:42vh;min-height:260px;background:#cdd8cf}
+.mapbtn{position:absolute;right:10px;bottom:22px;z-index:1000;min-width:52px;min-height:48px;border-radius:12px;border:0;background:#14281d;color:#fff;font:700 17px Outfit,Inter,system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.35)}
 #status{font-size:13px;color:var(--mut);padding:8px 16px}
 </style>
 <header>
@@ -59,7 +60,8 @@ header small{display:block;color:#b9cfc1;font-size:13px}
     <label><span data-i="rate">Voice speed</span><input type="range" id="spkRate" min="0.6" max="1.4" step="0.1"><b id="spkRateV"></b></label>
   </div>
 </header>
-<div id="map"></div>
+<div id="offBanner" role="alert" hidden></div>
+<div style="position:relative"><div id="map"></div><button id="open3d" class="mapbtn" aria-label="3D">3D</button></div>
 <div id="status"></div>
 
 <style>
@@ -87,6 +89,33 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <div class="lead"><label for="leadSel" data-i="leadLbl">Warn me before sunset:</label><select id="leadSel"></select></div>
   <label class="lead" style="margin-top:6px"><input type="checkbox" id="autoSpk" style="width:22px;height:22px"><span data-i="autoSpk">Speak new alerts aloud automatically</span></label>
   <p class="note" id="spkMsg" hidden></p>
+
+  <style>
+  .gbox{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:16px;min-height:58px}
+  .gbox.ok{border-left:6px solid #3aa66a}.gbox.bad{border-left:6px solid #d62828;background:light-dark(#fff1ef,#2a1513)}
+  .garrow{width:42px;height:42px;flex:none;transition:transform .3s}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:10px 0 4px}
+  .legend i{display:inline-block;width:20px;height:5px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  #offBanner{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:4000;background:#d62828;color:#fff;font-weight:600;padding:14px 16px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:16px;line-height:1.4}
+  .filebtn{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+  .filebtn input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+  .filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+  .sosbig{font:600 26px/1.25 Outfit,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:4px 0}
+  </style>
+  <h2 data-i="hTrails">Trails &amp; route guidance</h2>
+  <div class="gbox" id="guide"></div>
+  <div class="legend" id="legend"></div>
+  <div class="prow">
+    <button id="trLoad" data-i="trLoad">Show trails around here</button>
+    <label class="filebtn"><input type="file" id="gpxFile"><span data-i="gpxBtn">Import route (GPX)</span></label>
+    <button id="gpxClear" data-i="gpxClear" hidden>Remove route</button>
+    <button id="open3d2" data-i="v3Btn" style="background:#14281d;color:#fff;border-color:#14281d;font-weight:600">3D view &amp; flyover</button>
+  </div>
+  <p class="note" id="gpxStat" style="margin:2px 0"></p><p class="note" id="trStat" style="margin:2px 0"></p>
+  <div class="lead"><label for="guideSrc" data-i="guideLbl">Guide me along:</label><select id="guideSrc"></select></div>
+  <label class="lead" style="margin-top:6px"><input type="checkbox" id="alarmChk" style="width:22px;height:22px"><span data-i="alarmLbl">Off-trail alarm</span></label>
+  <div class="lead" style="margin-top:6px"><label for="thrSel" data-i="thrLbl">Warn beyond</label><select id="thrSel"><option value="30">30 m</option><option value="50">50 m</option><option value="80">80 m</option><option value="120">120 m</option></select></div>
+  <p class="note" data-i="trailNote"></p>
 
   <h2 data-i="hNow">Right here, right now</h2>
   <div class="grid" id="readings"></div>
@@ -181,6 +210,9 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <p class="note" id="offStat"></p>
 
   <h2 data-i="hEmerg">Emergency</h2>
+  <div class="c" id="sosCard" style="margin-bottom:10px"><b data-i="hSos">My position for rescuers</b><div id="sosPos"></div>
+    <div class="prow"><button id="sosCopy" data-i="copyPos">Copy position</button><button id="sosShare" data-i="sharePos">Share</button></div><p class="note" id="sosMsg" style="margin:0"></p></div>
+  <p data-i="sosTips"></p>
   <p data-h="emerg"></p>
   <p class="note" data-i="dataNote"></p>
 </div>
@@ -225,6 +257,37 @@ h2.hs{display:flex;align-items:center;gap:10px;justify-content:space-between}
   <div id="skyList" hidden></div>
   <div id="skyInfo"></div>
   <div id="skyNav"></div>
+</div>
+
+<style>
+#v3{position:fixed;inset:0;z-index:5000;background:#0c1712;color:#e9efe9;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#v3[hidden]{display:none}
+#v3 .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#14281d}
+#v3 button,#v3 select{background:#1d3628;color:#e9efe9;border:1px solid #2f5140;min-height:40px;padding:0 10px;font-size:14px;border-radius:10px}
+#v3 button[aria-pressed=true]{background:#ff7a1a;color:#111;border-color:#ff7a1a;font-weight:600}
+#v3 .ttl{font-weight:600;font-size:16px;margin-right:auto}
+#v3 .seg2{display:flex;border-radius:10px;overflow:hidden}#v3 .seg2 button{border-radius:0}
+#v3 label{display:flex;align-items:center;gap:6px;font-size:13px;color:#b9cfc1}
+#v3map{flex:1;min-height:0;position:relative}
+#v3Msg{padding:6px 12px;font-size:13px;color:#ffd9b8;background:#14281d;min-height:1.6em}
+#v3 .note{font-size:11px;color:#8fa79a;padding:4px 12px 8px;margin:0;background:#14281d}
+.v3pk{background:rgba(20,40,29,.85);color:#fff;font:600 12px system-ui,"PingFang TC","Hiragino Sans",sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;border:1px solid rgba(255,255,255,.5)}
+.v3pk::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:rgba(20,40,29,.85)}
+</style>
+<div id="v3" hidden>
+  <div class="bar"><span class="ttl" data-i="v3Title">3D terrain</span><button id="v3Close" data-i="closeBtn">Close</button></div>
+  <div class="bar">
+    <span class="seg2" id="v3Base"><button data-b="topo" aria-pressed="true" data-i="v3Topo">Topo</button><button data-b="sat" aria-pressed="false" data-i="v3Sat">Satellite</button></span>
+    <label><span data-i="v3Exag">Terrain height</span><select id="v3Exag"><option value="1">1×</option><option value="1.3" selected>1.3×</option><option value="1.6">1.6×</option><option value="2">2×</option></select></label>
+  </div>
+  <div class="bar">
+    <button id="v3Fly" data-i="v3Fly">Fly over route</button><button id="v3Orbit" data-i="v3Orbit">Circle the peak</button><button id="v3Pause" data-i="v3Pause" hidden>Pause</button>
+    <label><span data-i="v3Speed">Speed</span><select id="v3Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <button id="v3Rec" aria-pressed="false" data-i="v3Rec">Record video</button>
+  </div>
+  <div id="v3Msg"></div>
+  <div id="v3map"></div>
+  <p class="note" data-i="v3Note"></p>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -629,6 +692,85 @@ es:{hFc:"Previsión de 10 días",fcNote:"Previsión para el lugar elegido (altur
 de:{hFc:"10-Tage-Vorhersage",fcNote:"Vorhersage für den gewählten Ort (bei Gipfeln für die Gipfelhöhe). Modellvorhersage: je weiter voraus, desto unsicherer.",rainChance:"Regenwahrscheinlichkeit"},
 nl:{hFc:"10-daagse verwachting",fcNote:"Verwachting voor de gekozen plek (bij toppen voor de tophoogte). Modelverwachting: hoe verder vooruit, hoe onzekerder.",rainChance:"kans op regen"}};
 for(const L in FCT)Object.assign(T[L],FCT[L]);
+
+/* ---- texts for trails, route guidance and emergency position ---- */
+const TRT={
+en:{hTrails:"Trails & route guidance",trLoad:"Show trails around here",trBusy:"Loading trails…",trCount:n=>`${n} trail sections on the map`,trNone:"No mapped trails found here.",trErr:"Couldn't load trails (no signal?). Saved trails are still shown.",
+ lg:["Easy path","Mountain path","Difficult / exposed","Alpine / scramble","Path (no grade)","Forest road","Your planned route"],
+ gpxBtn:"Import route (GPX)",gpxClear:"Remove route",gpxLoaded:(nm,km,n)=>`Route “${nm}”: ${km} km, ${n} waypoints`,gpxBad:"This file has no track or route points.",
+ guideLbl:"Guide me along:",gTrails:"Trails",gRoute:"Planned route",gTrack:"My recorded track (retrace)",
+ alarmLbl:"Off-trail alarm (voice + vibration)",thrLbl:"Warn beyond",
+ offTrail:d=>`You may have left the trail: ${d} m away. Stop and go back to the trail.`,backOn:"Back on the trail.",
+ nearest:(d,b,dir)=>`Nearest trail: ${d} m, bearing ${b}° (${dir})`,onTrailNow:d=>`On the trail (${d} m)`,noGuide:"Waiting for GPS and trail data…",noSrc:"No route loaded for this choice yet.",alarmOnSay:"Off-trail alarm is on.",
+ trailNote:"Trail data: OpenStreetMap contributors. Popular routes are mapped well; remote routes may be missing. GPS can be 10–30 m off under cliffs and forest. On iPhone, tap any Read-aloud button once at the start of your hike so spoken alarms are allowed. Trails are saved with your offline map area.",
+ hSos:"My position for rescuers",copyPos:"Copy position",sharePos:"Share (LINE, SMS…)",copied:"Copied.",noPos:"No GPS position yet.",
+ posTxt:(la,lo,al,ac,tm)=>`My position: ${la}, ${lo} (altitude ${al} m, ±${ac} m) at ${tm}. Map: https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"Before you go: tell someone your route and return time, apply for mountain permits, carry a power bank, headlamp, warm layers and a paper map. If you are lost: stop, stay warm and dry, call 119 or 112, read out the position above, and stay where you are when it is dark."},
+zh:{hTrails:"步道與路線導引",trLoad:"顯示附近步道",trBusy:"正在載入步道…",trCount:n=>`地圖上已顯示 ${n} 段步道`,trNone:"此處沒有已登錄的步道。",trErr:"無法載入步道（沒訊號？），仍顯示已儲存的步道。",
+ lg:["一般步道","登山步道","困難／暴露路段","高山攀登路段","步道（未分級）","林道","預定路線"],
+ gpxBtn:"匯入路線（GPX）",gpxClear:"移除路線",gpxLoaded:(nm,km,n)=>`路線「${nm}」：${km} 公里，${n} 個航點`,gpxBad:"此檔案沒有軌跡或路線點。",
+ guideLbl:"導引依據：",gTrails:"步道",gRoute:"預定路線",gTrack:"我的記錄軌跡（原路返回）",
+ alarmLbl:"偏離步道警報（語音＋震動）",thrLbl:"超過此距離警告",
+ offTrail:d=>`您可能已偏離步道 ${d} 公尺。請停下，回到步道上。`,backOn:"已回到步道上。",
+ nearest:(d,b,dir)=>`最近步道：${d} 公尺，方位 ${b}°（${dir}）`,onTrailNow:d=>`在步道上（${d} 公尺）`,noGuide:"等待 GPS 與步道資料…",noSrc:"此選項尚未載入路線。",alarmOnSay:"偏離步道警報已開啟。",
+ trailNote:"步道資料：OpenStreetMap 貢獻者。熱門路線登錄完整，偏遠路線可能缺漏。在峭壁或森林下，GPS 可能偏差 10–30 公尺。使用 iPhone 時，出發前請先按一次任一「朗讀」按鈕，語音警報才能播放。步道會隨離線地圖區域一起儲存。",
+ hSos:"給救援人員的位置",copyPos:"複製位置",sharePos:"分享（LINE、簡訊…）",copied:"已複製。",noPos:"尚未取得 GPS 位置。",
+ posTxt:(la,lo,al,ac,tm)=>`我的位置：${la}, ${lo}（海拔 ${al} 公尺，誤差 ±${ac} 公尺），時間 ${tm}。地圖：https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"出發前：告訴家人朋友路線與預計回程時間、申請入山入園證，攜帶行動電源、頭燈、保暖衣物與紙本地圖。迷路時：停下來，保持溫暖乾燥，撥打 119 或 112，念出上方的位置；天黑後請留在原地等待救援。"},
+ja:{hTrails:"登山道とルート案内",trLoad:"周辺の登山道を表示",trBusy:"登山道を読み込み中…",trCount:n=>`地図上に登山道 ${n} 区間`,trNone:"ここには登録された登山道がありません。",trErr:"登山道を読み込めません（圏外？）。保存済みの登山道は表示されています。",
+ lg:["一般道","登山道","難所・露出部","岩稜・アルパイン","道（難易度なし）","林道","計画ルート"],
+ gpxBtn:"ルートを読み込む（GPX）",gpxClear:"ルートを削除",gpxLoaded:(nm,km,n)=>`ルート「${nm}」：${km} km、ウェイポイント ${n}`,gpxBad:"このファイルには軌跡やルートの点がありません。",
+ guideLbl:"案内の基準：",gTrails:"登山道",gRoute:"計画ルート",gTrack:"記録した軌跡（来た道を戻る）",
+ alarmLbl:"登山道逸脱アラーム（音声＋振動）",thrLbl:"この距離を超えたら警告",
+ offTrail:d=>`登山道から ${d} メートル外れている可能性があります。止まって登山道に戻ってください。`,backOn:"登山道に戻りました。",
+ nearest:(d,b,dir)=>`最寄りの登山道：${d} m、方位 ${b}°（${dir}）`,onTrailNow:d=>`登山道上（${d} m）`,noGuide:"GPS と登山道データを待っています…",noSrc:"この項目のルートはまだ読み込まれていません。",alarmOnSay:"登山道逸脱アラームをオンにしました。",
+ trailNote:"登山道データ：OpenStreetMap 協力者。人気ルートは詳しく、奥地のルートは欠けていることがあります。崖や森の下では GPS が 10〜30 m ずれることがあります。iPhone では出発時にいずれかの「読み上げ」ボタンを一度押すと、音声アラームが鳴るようになります。登山道はオフライン地図と一緒に保存されます。",
+ hSos:"救助隊への現在地",copyPos:"位置をコピー",sharePos:"共有（LINE・SMS…）",copied:"コピーしました。",noPos:"GPS の位置がまだありません。",
+ posTxt:(la,lo,al,ac,tm)=>`現在地：${la}, ${lo}（標高 ${al} m、誤差 ±${ac} m）、時刻 ${tm}。地図：https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"出発前：ルートと帰着予定を誰かに伝え、入山許可を申請し、モバイルバッテリー・ヘッドランプ・防寒着・紙の地図を持参。道に迷ったら：止まって体を温かく乾いた状態に保ち、119 か 112 に電話して上の位置を伝え、暗くなったらその場で待機してください。"},
+es:{hTrails:"Senderos y guía de ruta",trLoad:"Mostrar senderos cercanos",trBusy:"Cargando senderos…",trCount:n=>`${n} tramos de sendero en el mapa`,trNone:"No hay senderos cartografiados aquí.",trErr:"No se pudieron cargar los senderos (¿sin cobertura?). Se siguen mostrando los guardados.",
+ lg:["Sendero fácil","Sendero de montaña","Difícil / expuesto","Alpino / trepada","Sendero (sin grado)","Pista forestal","Tu ruta planificada"],
+ gpxBtn:"Importar ruta (GPX)",gpxClear:"Quitar ruta",gpxLoaded:(nm,km,n)=>`Ruta «${nm}»: ${km} km, ${n} puntos de paso`,gpxBad:"Este archivo no tiene puntos de track ni de ruta.",
+ guideLbl:"Guiarme por:",gTrails:"Senderos",gRoute:"Ruta planificada",gTrack:"Mi ruta grabada (volver)",
+ alarmLbl:"Alarma de salida del sendero (voz + vibración)",thrLbl:"Avisar a partir de",
+ offTrail:d=>`Puede que hayas salido del sendero: estás a ${d} m. Detente y vuelve al sendero.`,backOn:"De vuelta en el sendero.",
+ nearest:(d,b,dir)=>`Sendero más cercano: ${d} m, rumbo ${b}° (${dir})`,onTrailNow:d=>`En el sendero (${d} m)`,noGuide:"Esperando GPS y datos de senderos…",noSrc:"Aún no hay ninguna ruta cargada para esta opción.",alarmOnSay:"Alarma de salida del sendero activada.",
+ trailNote:"Datos de senderos: colaboradores de OpenStreetMap. Las rutas populares están bien cartografiadas; las remotas pueden faltar. Bajo acantilados y bosque el GPS puede desviarse 10–30 m. En iPhone, pulsa una vez cualquier botón de leer en voz alta al empezar, para que se permitan las alarmas habladas. Los senderos se guardan con tu zona de mapa sin conexión.",
+ hSos:"Mi posición para los rescatistas",copyPos:"Copiar posición",sharePos:"Compartir (LINE, SMS…)",copied:"Copiado.",noPos:"Todavía no hay posición GPS.",
+ posTxt:(la,lo,al,ac,tm)=>`Mi posición: ${la}, ${lo} (altitud ${al} m, ±${ac} m) a las ${tm}. Mapa: https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"Antes de salir: cuenta a alguien tu ruta y hora de regreso, solicita los permisos de montaña y lleva batería externa, frontal, ropa de abrigo y un mapa de papel. Si te pierdes: detente, mantente abrigado y seco, llama al 119 o al 112, lee la posición de arriba y quédate donde estás cuando oscurezca."},
+de:{hTrails:"Wege & Routenführung",trLoad:"Wege in der Nähe zeigen",trBusy:"Wege werden geladen…",trCount:n=>`${n} Wegabschnitte auf der Karte`,trNone:"Hier sind keine Wege kartiert.",trErr:"Wege konnten nicht geladen werden (kein Empfang?). Gespeicherte Wege werden weiter gezeigt.",
+ lg:["Leichter Weg","Bergweg","Schwierig / ausgesetzt","Alpin / Kletterei","Weg (ohne Bewertung)","Forstweg","Deine geplante Route"],
+ gpxBtn:"Route importieren (GPX)",gpxClear:"Route entfernen",gpxLoaded:(nm,km,n)=>`Route „${nm}“: ${km} km, ${n} Wegpunkte`,gpxBad:"Diese Datei enthält keine Track- oder Routenpunkte.",
+ guideLbl:"Führen entlang:",gTrails:"Wege",gRoute:"Geplante Route",gTrack:"Meine Aufzeichnung (zurück)",
+ alarmLbl:"Weg-verlassen-Alarm (Stimme + Vibration)",thrLbl:"Warnen ab",
+ offTrail:d=>`Du hast vielleicht den Weg verlassen: ${d} m entfernt. Bleib stehen und kehre zum Weg zurück.`,backOn:"Wieder auf dem Weg.",
+ nearest:(d,b,dir)=>`Nächster Weg: ${d} m, Richtung ${b}° (${dir})`,onTrailNow:d=>`Auf dem Weg (${d} m)`,noGuide:"Warte auf GPS und Wegdaten…",noSrc:"Für diese Auswahl ist noch keine Route geladen.",alarmOnSay:"Weg-verlassen-Alarm ist an.",
+ trailNote:"Wegdaten: OpenStreetMap-Mitwirkende. Beliebte Routen sind gut kartiert, abgelegene können fehlen. Unter Felswänden und im Wald kann GPS 10–30 m abweichen. Auf dem iPhone zu Beginn der Tour einmal eine Vorlesen-Taste tippen, damit gesprochene Alarme erlaubt sind. Wege werden mit deinem Offline-Kartenausschnitt gespeichert.",
+ hSos:"Meine Position für Retter",copyPos:"Position kopieren",sharePos:"Teilen (LINE, SMS…)",copied:"Kopiert.",noPos:"Noch keine GPS-Position.",
+ posTxt:(la,lo,al,ac,tm)=>`Meine Position: ${la}, ${lo} (Höhe ${al} m, ±${ac} m) um ${tm}. Karte: https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"Vor der Tour: jemandem Route und Rückkehrzeit sagen, Bergtour-Genehmigungen beantragen, Powerbank, Stirnlampe, warme Kleidung und eine Papierkarte mitnehmen. Wenn du dich verirrst: stehen bleiben, warm und trocken halten, 119 oder 112 anrufen, die Position oben vorlesen und bei Dunkelheit an Ort und Stelle bleiben."},
+nl:{hTrails:"Paden & routebegeleiding",trLoad:"Paden in de buurt tonen",trBusy:"Paden laden…",trCount:n=>`${n} paddelen op de kaart`,trNone:"Hier zijn geen paden in kaart gebracht.",trErr:"Paden konden niet worden geladen (geen bereik?). Opgeslagen paden blijven zichtbaar.",
+ lg:["Makkelijk pad","Bergpad","Moeilijk / blootgesteld","Alpien / klauteren","Pad (zonder graad)","Bosweg","Je geplande route"],
+ gpxBtn:"Route importeren (GPX)",gpxClear:"Route verwijderen",gpxLoaded:(nm,km,n)=>`Route ‘${nm}’: ${km} km, ${n} waypoints`,gpxBad:"Dit bestand bevat geen track- of routepunten.",
+ guideLbl:"Begeleiden langs:",gTrails:"Paden",gRoute:"Geplande route",gTrack:"Mijn opgenomen route (terug)",
+ alarmLbl:"Alarm bij verlaten pad (stem + trilling)",thrLbl:"Waarschuwen vanaf",
+ offTrail:d=>`Je bent mogelijk van het pad af: ${d} m. Stop en ga terug naar het pad.`,backOn:"Weer op het pad.",
+ nearest:(d,b,dir)=>`Dichtstbijzijnde pad: ${d} m, richting ${b}° (${dir})`,onTrailNow:d=>`Op het pad (${d} m)`,noGuide:"Wachten op gps en padgegevens…",noSrc:"Voor deze keuze is nog geen route geladen.",alarmOnSay:"Alarm bij verlaten pad staat aan.",
+ trailNote:"Padgegevens: OpenStreetMap-bijdragers. Populaire routes zijn goed in kaart gebracht, afgelegen routes kunnen ontbreken. Onder rotswanden en in bos kan gps 10–30 m afwijken. Tik op de iPhone aan het begin van je tocht één keer op een voorleesknop, zodat gesproken alarmen zijn toegestaan. Paden worden met je offline kaartgebied opgeslagen.",
+ hSos:"Mijn positie voor redders",copyPos:"Positie kopiëren",sharePos:"Delen (LINE, sms…)",copied:"Gekopieerd.",noPos:"Nog geen gps-positie.",
+ posTxt:(la,lo,al,ac,tm)=>`Mijn positie: ${la}, ${lo} (hoogte ${al} m, ±${ac} m) om ${tm}. Kaart: https://maps.google.com/?q=${la},${lo}`,
+ sosTips:"Voor vertrek: vertel iemand je route en terugkeertijd, vraag bergvergunningen aan en neem een powerbank, hoofdlamp, warme kleding en een papieren kaart mee. Verdwaald: stop, blijf warm en droog, bel 119 of 112, lees de positie hierboven voor en blijf in het donker waar je bent."}};
+for(const L in TRT)Object.assign(T[L],TRT[L]);
+
+const RTT={
+en:{onRoute:d=>`On your route (${d} m)`,nearRoute:(d,b,dir)=>`Route is ${d} m away, bearing ${b}° (${dir})`,offRoute:d=>`You may have left your route: ${d} m away. Stop and go back.`,backRoute:"Back on your route."},
+zh:{onRoute:d=>`在路線上（${d} 公尺）`,nearRoute:(d,b,dir)=>`路線在 ${d} 公尺外，方位 ${b}°（${dir}）`,offRoute:d=>`您可能已偏離路線 ${d} 公尺。請停下，回到路線上。`,backRoute:"已回到路線上。"},
+ja:{onRoute:d=>`ルート上（${d} m）`,nearRoute:(d,b,dir)=>`ルートまで ${d} m、方位 ${b}°（${dir}）`,offRoute:d=>`ルートから ${d} メートル外れている可能性があります。止まって戻ってください。`,backRoute:"ルートに戻りました。"},
+es:{onRoute:d=>`En tu ruta (${d} m)`,nearRoute:(d,b,dir)=>`La ruta está a ${d} m, rumbo ${b}° (${dir})`,offRoute:d=>`Puede que hayas salido de tu ruta: a ${d} m. Detente y vuelve.`,backRoute:"De vuelta en tu ruta."},
+de:{onRoute:d=>`Auf deiner Route (${d} m)`,nearRoute:(d,b,dir)=>`Route ${d} m entfernt, Richtung ${b}° (${dir})`,offRoute:d=>`Du hast vielleicht deine Route verlassen: ${d} m entfernt. Bleib stehen und kehre zurück.`,backRoute:"Wieder auf deiner Route."},
+nl:{onRoute:d=>`Op je route (${d} m)`,nearRoute:(d,b,dir)=>`Route op ${d} m, richting ${b}° (${dir})`,offRoute:d=>`Je bent mogelijk van je route af: ${d} m. Stop en ga terug.`,backRoute:"Weer op je route."}};
+for(const L in RTT)Object.assign(T[L],RTT[L]);
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -657,7 +799,7 @@ const BUILTIN=[["玉山","Jade Mountain (Yushan)",23.4700,120.9573,3952],["雪�
 let ALL=BUILTIN.map(p=>({n:p[0],en:p[1],ja:"",lat:p[2],lon:p[3],h:p[4]})),shown=[];
 const pname=p=>LANG==="ja"?(p.ja||p.n):LANG!=="zh"&&p.en?p.n+" · "+p.en:p.n;
 const layer=L.layerGroup().addTo(map);
-function goPeak(p){follow=false;map.setView([p.lat,p.lon],13);pick.setLatLng([p.lat,p.lon]).addTo(map);load(p.lat,p.lon,{p},null,p.h)}
+function goPeak(p){follow=false;map.setView([p.lat,p.lon],13);pick.setLatLng([p.lat,p.lon]).addTo(map);load(p.lat,p.lon,{p},null,p.h);if(typeof trailsAround==="function")trailsAround(p.lat,p.lon)}
 function drawPeaks(){
   layer.clearLayers();
   ALL.forEach(p=>L.circleMarker([p.lat,p.lon],{radius:5,color:"#fff",weight:1.5,fillColor:"#14281d",fillOpacity:1,bubblingMouseEvents:false})
@@ -732,7 +874,7 @@ $("osmBox").addEventListener("click",e=>{
   if(e.target.closest("#osmGo")){osmSearch();return}
   const b=e.target.closest("button[data-o]");if(!b)return;const p=osmRes[b.dataset.o];
   follow=false;map.setView([p.lat,p.lon],14);pick.setLatLng([p.lat,p.lon]).addTo(map);
-  load(p.lat,p.lon,{p:Object.assign({},p,{h:p.h||"?"})},null,p.h||null);window.scrollTo({top:0,behavior:"smooth"});
+  load(p.lat,p.lon,{p:Object.assign({},p,{h:p.h||"?"})},null,p.h||null);trailsAround(p.lat,p.lon);window.scrollTo({top:0,behavior:"smooth"});
 });
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const q=$("q").value.trim();if(q&&!shown.length)osmSearch();else if(q)osmBox("btn")}});
 
@@ -950,7 +1092,7 @@ function startGPS(){
   if(!navigator.geolocation){say("status","gpsNone");return}
   if(watchId!=null)return;
   watchId=navigator.geolocation.watchPosition(pos=>{
-    const{latitude:la,longitude:lo,altitude:al,accuracy:ac}=pos.coords;gps=[la,lo];gpsInfo=[Math.round(ac),al];
+    const{latitude:la,longitude:lo,altitude:al,accuracy:ac}=pos.coords;gps=[la,lo];gpsInfo=[Math.round(ac),al];try{onFixForGuide(pos)}catch(e){}
     me.setLatLng(gps).addTo(map);acc.setLatLng(gps).setRadius(ac).addTo(map);
     if(trk.rec)addPoint(pos);
     if(!follow)return;
@@ -959,6 +1101,296 @@ function startGPS(){
   },err=>{say("status","gpsErr",err.message)},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 $("locBtn").addEventListener("click",()=>{pick.remove();follow=true;gpsAt=null;startGPS();if(gps){map.setView(gps,13);gpsAt=[gps[0],gps[1],Date.now()];load(gps[0],gps[1],{k:"you",a:[gpsInfo[0]]},gpsInfo[1])}});
+
+
+/* ================= Trails, route guidance & emergency position ================= */
+const TRAIL_COL={easy:"#2e9e5b",mtn:"#e0a21b",hard:"#e0561b",alpine:"#a020c0",path:"#8b5a2b",road:"#8a8a8a"};
+const TRAIL_ORDER=["easy","mtn","hard","alpine","path","road"];
+const trailRenderer=L.canvas?L.canvas({padding:0.3}):undefined;
+const trailLayer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map);
+const guideLine=L.polyline([],{color:"#ff7a1a",weight:3,dashArray:"6 8",opacity:.95});
+let TRAILS=new Map(),trailBoxes=[];
+try{trailBoxes=JSON.parse(store.get("tmg_trail_boxes")||"[]")}catch(e){trailBoxes=[]}
+const trailClass=g=>{const s=g.sac_scale||"";if(g.highway==="track")return "road";
+  if(s==="hiking")return "easy";if(s==="mountain_hiking")return "mtn";if(s==="demanding_mountain_hiking")return "hard";if(/alpine/.test(s))return "alpine";return "path"};
+function addTrailWays(ways){
+  let n=0;for(const w of ways){if(TRAILS.has(w.id)||!w.p||w.p.length<2)continue;
+    let a=90,b=-90,c=180,d=-180;for(const q of w.p){if(q[0]<a)a=q[0];if(q[0]>b)b=q[0];if(q[1]<c)c=q[1];if(q[1]>d)d=q[1]}
+    w.bb=[a,b,c,d];TRAILS.set(w.id,w);n++;
+    const col=TRAIL_COL[w.k],opt={renderer:trailRenderer,interactive:false};
+    L.polyline(w.p,Object.assign({color:"#fff",weight:6,opacity:.7},opt)).addTo(trailLayer);
+    L.polyline(w.p,Object.assign({color:col,weight:3.5,opacity:.95,dashArray:w.k==="road"?"6 6":(w.k==="path"?"2 5":null)},opt)).addTo(trailLayer);}
+  return n;
+}
+const TRAIL_CACHE="tmg-trails",tkey=bb=>"https://tmg.local/trails/"+bb.map(x=>x.toFixed(3)).join("_");
+async function restoreTrails(){
+  try{const c=await caches.open(TRAIL_CACHE);for(const r of await c.keys()){const w=await (await c.match(r)).json();addTrailWays(w)}}catch(e){}
+  trailStat();guideUpdate();
+}
+function trailStat(k,...a){const el=$("trStat");if(k){el.dataset.k=k;el.dataset.a=JSON.stringify(a)}const kk=el.dataset.k;
+  el.textContent=(kk?t(kk,...JSON.parse(el.dataset.a||"[]"))+" ":"")+(TRAILS.size?t("trCount",TRAILS.size):"")}
+async function loadTrails(s,w,n,e,quiet){
+  if(trailBoxes.some(b=>b[0]<=s&&b[1]<=w&&b[2]>=n&&b[3]>=e)){if(!quiet)trailStat("");return true}
+  if(!quiet)trailStat("trBusy");
+  const qy=`[out:json][timeout:50];way["highway"~"^(path|footway|track|steps|bridleway)$"](${s.toFixed(4)},${w.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)});out tags geom;`;
+  for(const sv of OVERPASS){
+    try{const r=await fetch(sv+"?data="+encodeURIComponent(qy));if(!r.ok)continue;const d=await r.json(),ways=[];
+      for(const el of d.elements||[]){if(!el.geometry)continue;const g=el.tags||{};
+        ways.push({id:el.id,k:trailClass(g),nm:g.name||"",p:el.geometry.map(q=>[+q.lat.toFixed(6),+q.lon.toFixed(6)])})}
+      addTrailWays(ways);
+      try{const c=await caches.open(TRAIL_CACHE);await c.put(tkey([s,w,n,e]),new Response(JSON.stringify(ways),{headers:{"Content-Type":"application/json"}}))}catch(err){}
+      trailBoxes.push([s,w,n,e]);if(trailBoxes.length>200)trailBoxes.shift();store.set("tmg_trail_boxes",JSON.stringify(trailBoxes));
+      trailStat(ways.length?"":"trNone");guideUpdate();return true;
+    }catch(err){}
+  }
+  if(!quiet)trailStat("trErr");return false;
+}
+const trailsAround=(la,lo,q)=>loadTrails(la-0.04,lo-0.045,la+0.04,lo+0.045,q);
+$("trLoad").addEventListener("click",()=>{const c=map.getCenter?map.getCenter():null,b=map.getBounds();
+  const s=b.getSouth?b.getSouth():null;
+  if(s!=null&&b.getNorth()-s<=0.12&&b.getEast()-b.getWest()<=0.14)loadTrails(s,b.getWest(),b.getNorth(),b.getEast());
+  else{const p=c?[c.lat,c.lng]:(gps||[23.7,121]);trailsAround(p[0],p[1])}});
+
+/* ---- planned route from GPX ---- */
+let ROUTE=null;
+function drawRoute(){
+  routeLayer.clearLayers();if(!ROUTE)return;
+  L.polyline(ROUTE.p,{color:"#fff",weight:9,opacity:.85}).addTo(routeLayer);
+  L.polyline(ROUTE.p,{color:"#1565d8",weight:5,opacity:.95}).addTo(routeLayer);
+  for(const w of ROUTE.w)L.circleMarker([w[0],w[1]],{radius:5,color:"#fff",weight:2,fillColor:"#1565d8",fillOpacity:1}).bindTooltip(esc(w[2]||"")).addTo(routeLayer);
+}
+function routeInfo(){const el=$("gpxStat");if(!ROUTE){el.textContent="";$("gpxClear").hidden=true;return}
+  let m=0;for(let i=1;i<ROUTE.p.length;i++)m+=hav(ROUTE.p[i-1],ROUTE.p[i]);
+  el.textContent=t("gpxLoaded",ROUTE.n||"GPX",(m/1000).toFixed(1),ROUTE.w.length);$("gpxClear").hidden=false}
+try{const r=JSON.parse(store.get("tmg_route")||"null");if(r&&r.p&&r.p.length>1)ROUTE=r}catch(e){}
+$("gpxFile").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;e.target.value="";
+  try{const x=new DOMParser().parseFromString(await f.text(),"application/xml"),num=v=>parseFloat(v);
+    let pts=[...x.getElementsByTagName("trkpt")];if(!pts.length)pts=[...x.getElementsByTagName("rtept")];
+    const p=pts.map(q=>[num(q.getAttribute("lat")),num(q.getAttribute("lon"))]).filter(q=>isFinite(q[0])&&isFinite(q[1]));
+    const w=[...x.getElementsByTagName("wpt")].map(q=>[num(q.getAttribute("lat")),num(q.getAttribute("lon")),(q.getElementsByTagName("name")[0]||{}).textContent||""]).filter(q=>isFinite(q[0]));
+    if(p.length<2){$("gpxStat").textContent=t("gpxBad");return}
+    const nm=((x.getElementsByTagName("name")[0]||{}).textContent||f.name.replace(/\.gpx$/i,"")).trim().slice(0,60);
+    ROUTE={p:p.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]),w:w.slice(0,300),n:nm};
+    try{store.set("tmg_route",JSON.stringify(ROUTE))}catch(err){}
+    drawRoute();routeInfo();$("guideSrc").value="route";store.set("tmg_guide","route");
+    let a=90,b=-90,c=180,d=-180;for(const q of ROUTE.p){a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);d=Math.max(d,q[1])}
+    if(map.fitBounds)map.fitBounds([[a,c],[b,d]],{padding:[20,20]});
+    if(b-a<0.25&&d-c<0.25)loadTrails(a-0.01,c-0.01,b+0.01,d+0.01,true);
+    guideUpdate();
+  }catch(err){$("gpxStat").textContent=t("gpxBad")}
+});
+$("gpxClear").addEventListener("click",()=>{ROUTE=null;store.set("tmg_route","null");drawRoute();routeInfo();if($("guideSrc").value==="route"){$("guideSrc").value="trails";store.set("tmg_guide","trails")}guideUpdate()});
+
+/* ---- distance to the nearest trail / route / own track ---- */
+function nearestOn(lines,la,lo,maxDeg){
+  const kx=Math.cos(la*D2R)*111320,ky=110540;let best=null;
+  for(const L0 of lines){const p=L0.p,bb=L0.bb;
+    if(bb&&(la<bb[0]-maxDeg||la>bb[1]+maxDeg||lo<bb[2]-maxDeg||lo>bb[3]+maxDeg))continue;
+    for(let i=1;i<p.length;i++){
+      const ax=(p[i-1][1]-lo)*kx,ay=(p[i-1][0]-la)*ky,bx=(p[i][1]-lo)*kx,by=(p[i][0]-la)*ky,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+      let tt=l2?-(ax*dx+ay*dy)/l2:0;tt=Math.max(0,Math.min(1,tt));const px=ax+tt*dx,py=ay+tt*dy,dd=Math.hypot(px,py);
+      if(!best||dd<best.d)best={d:dd,lat:la+py/ky,lon:lo+px/kx,brg:((Math.atan2(px,py)*R2D)+360)%360}}}
+  return best;
+}
+function guideLines(){
+  const src=$("guideSrc").value;
+  if(src==="route")return ROUTE?[{p:ROUTE.p}]:[];
+  if(src==="track")return trk.pts.length>1?[{p:trk.pts.map(q=>[q[0],q[1]])}]:[];
+  return [...TRAILS.values()];
+}
+let gState={on:false,off:false,bad:0,lastWarn:0},lastFix=null;
+function guideUpdate(){
+  const el=$("guide");
+  if(!lastFix){el.className="gbox";el.textContent=t("noGuide");guideLine.remove();return}
+  const lines=guideLines();
+  if(!lines.length){el.className="gbox";el.textContent=$("guideSrc").value==="trails"?t("noGuide"):t("noSrc");guideLine.remove();return}
+  const [la,lo,acc]=lastFix,nb=nearestOn(lines,la,lo,0.03);
+  if(!nb){el.className="gbox";el.textContent=t("noGuide");guideLine.remove();gState.on=false;gState.bad=0;$("offBanner").hidden=true;return}
+  const d=Math.round(nb.d),thr=Number($("thrSel").value||50),b=Math.round(nb.brg),R=$("guideSrc").value!=="trails";
+  const K={on:R?"onRoute":"onTrailNow",near:R?"nearRoute":"nearest",off:R?"offRoute":"offTrail",back:R?"backRoute":"backOn"};
+  const onT=d<=thr;
+  el.className="gbox "+(onT?"ok":"bad");
+  el.innerHTML=`<b>${esc(onT?t(K.on,d):t(K.near,d,String(b).padStart(3,"0"),compass(b)))}</b>`+(onT?"":`<svg class="garrow" viewBox="0 0 40 40" style="transform:rotate(${b}deg)"><path d="M20 3 31 34 20 27 9 34z" fill="#ff7a1a"/></svg>`);
+  if(onT)guideLine.remove();else{guideLine.setLatLngs([[la,lo],[nb.lat,nb.lon]]);guideLine.addTo(map)}
+  // alarm state machine: only after you have been on the route/trail, and only with a usable GPS fix
+  if(onT){if(gState.off&&$("alarmChk").checked){speak(t(K.back))}gState.on=true;gState.off=false;gState.bad=0;$("offBanner").hidden=true;return}
+  if(d>1000){gState.on=false;gState.off=false;gState.bad=0;$("offBanner").hidden=true;return} // far from any trail: a GPS jump or simply not hiking
+  if(!gState.on||acc>60)return;
+  if(d>thr+Math.min(30,acc*0.5)){gState.bad++}else return;
+  if(gState.bad>=2){
+    $("offBanner").hidden=false;$("offBanner").textContent=t(K.off,d)+" → "+String(b).padStart(3,"0")+"° "+compass(b);
+    if($("alarmChk").checked&&(!gState.off||Date.now()-gState.lastWarn>60000)){
+      gState.lastWarn=Date.now();speak(t(K.off,d));try{navigator.vibrate&&navigator.vibrate([600,200,600,200,600])}catch(e){}}
+    gState.off=true;
+  }
+}
+$("guideSrc").addEventListener("change",e=>{store.set("tmg_guide",e.target.value);gState={on:false,off:false,bad:0,lastWarn:0};$("offBanner").hidden=true;guideUpdate()});
+$("thrSel").value=store.get("tmg_thr")||"50";
+$("thrSel").addEventListener("change",e=>{store.set("tmg_thr",e.target.value);guideUpdate()});
+$("alarmChk").checked=store.get("tmg_alarm")!=="0";
+$("alarmChk").addEventListener("change",e=>{store.set("tmg_alarm",e.target.checked?"1":"0");if(e.target.checked)speak(t("alarmOnSay"));else{$("offBanner").hidden=true}});
+$("offBanner").addEventListener("click",()=>{$("offBanner").hidden=true});
+
+/* ---- emergency position card ---- */
+function dms(x,pos,neg){const a=Math.abs(x),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return `${d}°${String(m).padStart(2,"0")}′${s.toFixed(1).padStart(4,"0")}″${x>=0?pos:neg}`}
+function sosText(){if(!lastFix)return "";const[la,lo,ac,al,tm]=lastFix;
+  return t("posTxt",la.toFixed(5),lo.toFixed(5),al!=null?Math.round(al):"?",Math.round(ac),new Date(tm).toLocaleString(LOC[LANG],{timeZone:"Asia/Taipei",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}))}
+function sosUI(){
+  const el=$("sosPos");if(!lastFix){el.innerHTML=`<p class="note">${esc(t("noPos"))}</p>`;return}
+  const[la,lo,ac,al,tm]=lastFix;
+  el.innerHTML=`<div class="sosbig">${la.toFixed(5)}, ${lo.toFixed(5)}</div><div class="note">${dms(la,"N","S")} · ${dms(lo,"E","W")}</div><div class="note">${esc(t("alt"))} ${al!=null?Math.round(al)+" m":"–"} · ±${Math.round(ac)} m · ${esc(fmtT(new Date(tm)))}</div>`;
+}
+$("sosCopy").addEventListener("click",async()=>{const s=sosText();if(!s)return;try{await navigator.clipboard.writeText(s);$("sosMsg").textContent=t("copied")}catch(e){$("sosMsg").textContent=s}});
+$("sosShare").addEventListener("click",async()=>{const s=sosText();if(!s)return;try{if(navigator.share){await navigator.share({text:s});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(s);$("sosMsg").textContent=t("copied")}catch(e){$("sosMsg").textContent=s}});
+
+function onFixForGuide(pos){
+  const c=pos.coords;lastFix=[c.latitude,c.longitude,c.accuracy,c.altitude,pos.timestamp||Date.now()];
+  sosUI();guideUpdate();
+  if(!trailBoxes.some(b=>b[0]<=c.latitude-0.01&&b[1]<=c.longitude-0.01&&b[2]>=c.latitude+0.01&&b[3]>=c.longitude+0.01))trailsAround(c.latitude,c.longitude,true);
+}
+function trailsLang(){trailStat();routeInfo();sosUI();guideUpdate();
+  $("legend").innerHTML=TRAIL_ORDER.concat(["route"]).map((k,i)=>`<span><i style="background:${k==="route"?"#1565d8":TRAIL_COL[k]}"></i>${esc(t("lg")[i])}</span>`).join("");
+  const sel=$("guideSrc"),v=sel.value||store.get("tmg_guide")||(ROUTE?"route":"trails");sel.innerHTML=[["trails","gTrails"],["route","gRoute"],["track","gTrack"]].map(([k,l])=>`<option value="${k}">${esc(t(l))}</option>`).join("");sel.value=v||"trails";}
+drawRoute();
+
+
+/* ================= Phase 2: 3D terrain view & flyover ================= */
+const V3T={
+en:{v3Btn:"3D view & flyover",v3Title:"3D terrain",v3Topo:"Topo",v3Sat:"Satellite",v3Exag:"Terrain height",v3Fly:"Fly over route",v3Orbit:"Circle the peak",v3Pause:"Pause",v3Rec:"Record video",v3RecStop:"Stop & save video",v3Speed:"Speed",
+ v3Loading:"Loading the 3D map…",v3Fail:"The 3D map couldn't start. It needs internet the first time, and a phone that supports WebGL.",v3NoPath:"No route or recorded track yet – circling the selected place instead.",
+ v3FlyRoute:"Flying over your planned route…",v3FlyTrack:"Flying over your recorded track…",v3Saved:"Video saved.",v3NoRec:"This browser can't record video.",
+ v3Note:"Drag to move, pinch to zoom, two fingers up/down to tilt and twist to rotate. Terrain: AWS Terrain Tiles (Mapzen). Imagery © Esri. 3D uses more battery and data – use it for planning; on the trail, the 2D map with the off-trail alarm is what keeps you safe."},
+zh:{v3Btn:"3D 立體地形與飛覽",v3Title:"3D 立體地形",v3Topo:"地形圖",v3Sat:"衛星影像",v3Exag:"地形高度",v3Fly:"沿路線飛覽",v3Orbit:"環繞山峰",v3Pause:"暫停",v3Rec:"錄製影片",v3RecStop:"停止並儲存影片",v3Speed:"速度",
+ v3Loading:"正在載入 3D 地圖…",v3Fail:"無法啟動 3D 地圖。第一次需要網路，手機也需支援 WebGL。",v3NoPath:"尚無預定路線或記錄軌跡——改為環繞所選地點飛行。",
+ v3FlyRoute:"正在沿預定路線飛覽…",v3FlyTrack:"正在沿記錄軌跡飛覽…",v3Saved:"影片已儲存。",v3NoRec:"此瀏覽器無法錄製影片。",
+ v3Note:"拖曳移動、雙指縮放，雙指上下滑動可傾斜、旋轉可轉向。地形：AWS Terrain Tiles（Mapzen）。影像 © Esri。3D 較耗電與流量，適合行前規劃；在步道上，讓您安全的是 2D 地圖加偏離步道警報。"},
+ja:{v3Btn:"3D 地形とフライオーバー",v3Title:"3D 地形",v3Topo:"地形図",v3Sat:"衛星写真",v3Exag:"地形の高さ",v3Fly:"ルートを飛行",v3Orbit:"山を周回",v3Pause:"一時停止",v3Rec:"動画を録画",v3RecStop:"停止して保存",v3Speed:"速度",
+ v3Loading:"3D 地図を読み込み中…",v3Fail:"3D 地図を起動できませんでした。初回はネット接続と WebGL 対応端末が必要です。",v3NoPath:"計画ルートや記録した軌跡がないため、選択地点を周回します。",
+ v3FlyRoute:"計画ルートを飛行中…",v3FlyTrack:"記録した軌跡を飛行中…",v3Saved:"動画を保存しました。",v3NoRec:"このブラウザは動画を録画できません。",
+ v3Note:"ドラッグで移動、ピンチで拡大縮小、2本指の上下で傾き、ひねると回転。地形：AWS Terrain Tiles（Mapzen）。画像 © Esri。3D は電池とデータを多く使うため計画用に。登山道では 2D 地図と逸脱アラームが安全を守ります。"},
+es:{v3Btn:"Vista 3D y vuelo",v3Title:"Terreno 3D",v3Topo:"Topográfico",v3Sat:"Satélite",v3Exag:"Altura del relieve",v3Fly:"Sobrevolar la ruta",v3Orbit:"Rodear la cumbre",v3Pause:"Pausa",v3Rec:"Grabar vídeo",v3RecStop:"Parar y guardar vídeo",v3Speed:"Velocidad",
+ v3Loading:"Cargando el mapa 3D…",v3Fail:"No se pudo iniciar el mapa 3D. La primera vez necesita internet y un móvil compatible con WebGL.",v3NoPath:"Aún no hay ruta ni grabación: se rodea el lugar elegido.",
+ v3FlyRoute:"Sobrevolando tu ruta planificada…",v3FlyTrack:"Sobrevolando tu ruta grabada…",v3Saved:"Vídeo guardado.",v3NoRec:"Este navegador no puede grabar vídeo.",
+ v3Note:"Arrastra para mover, pellizca para ampliar, dos dedos arriba/abajo para inclinar y gira para rotar. Relieve: AWS Terrain Tiles (Mapzen). Imágenes © Esri. El 3D gasta más batería y datos: úsalo para planificar; en el sendero, lo que te mantiene seguro es el mapa 2D con la alarma."},
+de:{v3Btn:"3D-Ansicht & Überflug",v3Title:"3D-Gelände",v3Topo:"Topo",v3Sat:"Satellit",v3Exag:"Geländehöhe",v3Fly:"Route überfliegen",v3Orbit:"Gipfel umkreisen",v3Pause:"Pause",v3Rec:"Video aufnehmen",v3RecStop:"Stopp & Video speichern",v3Speed:"Tempo",
+ v3Loading:"3D-Karte wird geladen…",v3Fail:"Die 3D-Karte konnte nicht starten. Beim ersten Mal braucht sie Internet und ein Handy mit WebGL.",v3NoPath:"Noch keine Route oder Aufzeichnung – der gewählte Ort wird umkreist.",
+ v3FlyRoute:"Überflug deiner geplanten Route…",v3FlyTrack:"Überflug deiner Aufzeichnung…",v3Saved:"Video gespeichert.",v3NoRec:"Dieser Browser kann kein Video aufnehmen.",
+ v3Note:"Ziehen zum Verschieben, zwei Finger zum Zoomen, zwei Finger hoch/runter zum Neigen, drehen zum Rotieren. Gelände: AWS Terrain Tiles (Mapzen). Bilder © Esri. 3D braucht mehr Akku und Daten – zur Planung; auf dem Weg schützt dich die 2D-Karte mit dem Alarm."},
+nl:{v3Btn:"3D-weergave & overvlucht",v3Title:"3D-terrein",v3Topo:"Topo",v3Sat:"Satelliet",v3Exag:"Terreinhoogte",v3Fly:"Over route vliegen",v3Orbit:"Rond de top vliegen",v3Pause:"Pauze",v3Rec:"Video opnemen",v3RecStop:"Stop & video opslaan",v3Speed:"Snelheid",
+ v3Loading:"3D-kaart laden…",v3Fail:"De 3D-kaart kon niet starten. De eerste keer is internet nodig en een telefoon met WebGL.",v3NoPath:"Nog geen route of opname – er wordt rond de gekozen plek gevlogen.",
+ v3FlyRoute:"Vlucht over je geplande route…",v3FlyTrack:"Vlucht over je opgenomen route…",v3Saved:"Video opgeslagen.",v3NoRec:"Deze browser kan geen video opnemen.",
+ v3Note:"Sleep om te verschuiven, knijp om te zoomen, twee vingers omhoog/omlaag om te kantelen en draai om te roteren. Terrein: AWS Terrain Tiles (Mapzen). Beelden © Esri. 3D kost meer batterij en data – gebruik het voor planning; op het pad houdt de 2D-kaart met alarm je veilig."}};
+for(const L in V3T)Object.assign(T[L],V3T[L]);
+
+const ML_VER="4.7.1",DEM_URL="https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const V3D={map:null,loading:null,anim:0,mode:null,speed:1,rec:null,chunks:[],markers:[],lastBrg:null};
+function v3msg(k,...a){$("v3Msg").textContent=k?t(k,...a):""}
+function loadML(){
+  if(window.maplibregl)return Promise.resolve();
+  if(V3D.loading)return V3D.loading;
+  V3D.loading=new Promise((ok,bad)=>{
+    const l=document.createElement("link");l.rel="stylesheet";l.href=`https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.css`;document.head.appendChild(l);
+    const s=document.createElement("script");s.src=`https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.js`;s.onload=()=>ok();s.onerror=()=>{V3D.loading=null;bad(new Error("load"))};document.head.appendChild(s);
+  });return V3D.loading;
+}
+function v3center(){if(last&&!follow)return [last.lat,last.lon];if(gps)return gps;if(last)return [last.lat,last.lon];const c=map.getCenter?map.getCenter():null;return c?[c.lat,c.lng]:[23.47,120.957]}
+const gj=feats=>({type:"FeatureCollection",features:feats});
+const line=(pts,props)=>({type:"Feature",properties:props||{},geometry:{type:"LineString",coordinates:pts.map(q=>[q[1],q[0]])}});
+function v3data(){
+  const m=V3D.map;if(!m||!m.getSource)return;
+  const tf=[];for(const w of TRAILS.values())tf.push(line(w.p,{k:w.k}));
+  m.getSource("trails")&&m.getSource("trails").setData(gj(tf));
+  m.getSource("route")&&m.getSource("route").setData(gj(ROUTE?[line(ROUTE.p)]:[]));
+  m.getSource("track")&&m.getSource("track").setData(gj(trk.pts.length>1?[line(trk.pts)]:[]));
+  m.getSource("me")&&m.getSource("me").setData(gj(gps?[{type:"Feature",properties:{},geometry:{type:"Point",coordinates:[gps[1],gps[0]]}}]:[]));
+}
+function v3peaks(){
+  for(const mk of V3D.markers)mk.remove();V3D.markers=[];
+  const [la,lo]=v3center(),near=ALL.map(p=>[p,hav([la,lo],[p.lat,p.lon])]).filter(x=>x[1]<25000).sort((a,b)=>a[1]-b[1]).slice(0,25);
+  for(const [p] of near){const el=document.createElement("div");el.className="v3pk";el.textContent=pname(p)+" "+p.h;
+    V3D.markers.push(new maplibregl.Marker({element:el,anchor:"bottom"}).setLngLat([p.lon,p.lat]).addTo(V3D.map))}
+}
+async function open3d(){
+  $("v3").hidden=false;document.body.style.overflow="hidden";v3msg("v3Loading");
+  try{await loadML()}catch(e){v3msg("v3Fail");return}
+  const [la,lo]=v3center();
+  if(V3D.map){V3D.map.resize();V3D.map.jumpTo({center:[lo,la],zoom:13.2,pitch:62,bearing:V3D.map.getBearing()});v3data();v3peaks();v3msg("");return}
+  try{
+    const sub=["a","b","c"].map(x=>`https://${x}.tile.opentopomap.org/{z}/{x}/{y}.png`);
+    V3D.map=new maplibregl.Map({container:"v3map",center:[lo,la],zoom:13.2,pitch:62,bearing:-20,maxPitch:85,
+      style:{version:8,sources:{
+        topo:{type:"raster",tiles:sub,tileSize:256,maxzoom:17,attribution:"© OpenTopoMap © OpenStreetMap"},
+        sat:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18,attribution:"Imagery © Esri"},
+        dem:{type:"raster-dem",tiles:[DEM_URL],encoding:"terrarium",tileSize:256,maxzoom:14,attribution:"Terrain: AWS Terrain Tiles"},
+        hs:{type:"raster-dem",tiles:[DEM_URL],encoding:"terrarium",tileSize:256,maxzoom:14}},
+       layers:[{id:"topo",type:"raster",source:"topo"},{id:"sat",type:"raster",source:"sat",layout:{visibility:"none"}},
+        {id:"hill",type:"hillshade",source:"hs",paint:{"hillshade-exaggeration":0.35,"hillshade-shadow-color":"#3b3b3b"}}]},
+      canvasContextAttributes:{preserveDrawingBuffer:true},preserveDrawingBuffer:true,attributionControl:{compact:true}});
+    V3D.map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-right");
+    V3D.map.on("load",()=>{
+      const m=V3D.map;m.setTerrain({source:"dem",exaggeration:Number($("v3Exag").value)});
+      for(const id of ["trails","route","track","me"])m.addSource(id,{type:"geojson",data:gj([])});
+      m.addLayer({id:"trails-case",type:"line",source:"trails",paint:{"line-color":"#fff","line-width":5,"line-opacity":.7}});
+      m.addLayer({id:"trails-line",type:"line",source:"trails",paint:{"line-width":3,"line-color":["match",["get","k"],"easy",TRAIL_COL.easy,"mtn",TRAIL_COL.mtn,"hard",TRAIL_COL.hard,"alpine",TRAIL_COL.alpine,"road",TRAIL_COL.road,TRAIL_COL.path]}});
+      m.addLayer({id:"route-case",type:"line",source:"route",paint:{"line-color":"#fff","line-width":8}});
+      m.addLayer({id:"route-line",type:"line",source:"route",paint:{"line-color":"#1565d8","line-width":5}});
+      m.addLayer({id:"track-line",type:"line",source:"track",paint:{"line-color":"#d62828","line-width":4}});
+      m.addLayer({id:"me-dot",type:"circle",source:"me",paint:{"circle-radius":8,"circle-color":"#ff7a1a","circle-stroke-color":"#fff","circle-stroke-width":3}});
+      v3data();v3peaks();v3msg("");
+    });
+    V3D.map.on("error",e=>{if(e&&e.error&&/WebGL/i.test(String(e.error.message||"")))v3msg("v3Fail")});
+  }catch(e){v3msg("v3Fail")}
+}
+function close3d(){v3stop();if(V3D.rec)stopRec();$("v3").hidden=true;document.body.style.overflow=""}
+function v3stop(){if(V3D.anim)cancelAnimationFrame(V3D.anim);V3D.anim=0;V3D.mode=null;$("v3Pause").hidden=true}
+// ---- flyover along a path (planned route, else recorded track), or orbit around the place ----
+function flyPath(){if(ROUTE&&ROUTE.p.length>1)return ["v3FlyRoute",ROUTE.p];if(trk.pts.length>1)return ["v3FlyTrack",trk.pts.map(q=>[q[0],q[1]])];return [null,null]}
+const brgOf=(a,b)=>{const kx=Math.cos(a[0]*D2R);return ((Math.atan2((b[1]-a[1])*kx,b[0]-a[0])*R2D)+360)%360};
+const lerpAng=(a,b,f)=>a+(((b-a+540)%360)-180)*f;
+function startFly(){
+  if(!V3D.map)return;v3stop();const [k,P]=flyPath();if(!P){v3msg("v3NoPath");return startOrbit()}
+  const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+hav(P[i-1],P[i]));const Lm=cum[cum.length-1]||1;
+  const at=s=>{s=Math.max(0,Math.min(Lm,s));let i=1;while(i<cum.length-1&&cum[i]<s)i++;const f=(s-cum[i-1])/((cum[i]-cum[i-1])||1);return [P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f]};
+  let s=0,tPrev=0;V3D.mode="fly";V3D.lastBrg=null;v3msg(k);$("v3Pause").hidden=false;
+  const step=ts=>{if(V3D.mode!=="fly")return;const dt=tPrev?Math.min(100,ts-tPrev):16;tPrev=ts;
+    s+=dt/1000*150*V3D.speed; // about 150 m of trail per second at 1x
+    if(s>=Lm){v3stop();if(V3D.rec)stopRec();return}
+    const p=at(s),q=at(s+300),b=brgOf(p,q);V3D.lastBrg=V3D.lastBrg==null?b:lerpAng(V3D.lastBrg,b,0.04);
+    V3D.map.jumpTo({center:[p[1],p[0]],zoom:14.3,pitch:66,bearing:V3D.lastBrg});V3D.anim=requestAnimationFrame(step)};
+  const p0=at(0);V3D.map.jumpTo({center:[p0[1],p0[0]],zoom:14.3,pitch:66,bearing:brgOf(p0,at(300))});V3D.anim=requestAnimationFrame(step);
+}
+function startOrbit(){
+  if(!V3D.map)return;v3stop();const [la,lo]=v3center();let b=V3D.map.getBearing(),tPrev=0;V3D.mode="orbit";$("v3Pause").hidden=false;
+  const step=ts=>{if(V3D.mode!=="orbit")return;const dt=tPrev?Math.min(100,ts-tPrev):16;tPrev=ts;b=(b+dt/1000*9*V3D.speed)%360;
+    V3D.map.jumpTo({center:[lo,la],zoom:13.4,pitch:64,bearing:b});V3D.anim=requestAnimationFrame(step)};
+  V3D.anim=requestAnimationFrame(step);
+}
+// ---- record the flight as a video ----
+function startRec(){
+  const c=V3D.map&&V3D.map.getCanvas();if(!c||!c.captureStream||typeof MediaRecorder==="undefined"){v3msg("v3NoRec");return}
+  const types=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"],mt=types.find(x=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(x))||"";
+  try{V3D.chunks=[];V3D.rec=new MediaRecorder(c.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:5e6}:undefined)}catch(e){v3msg("v3NoRec");return}
+  V3D.rec.ondataavailable=e=>{if(e.data&&e.data.size)V3D.chunks.push(e.data)};
+  V3D.rec.onstop=async()=>{const type=(V3D.rec&&V3D.rec.mimeType)||mt||"video/webm",ext=/mp4/.test(type)?"mp4":"webm";
+    const blob=new Blob(V3D.chunks,{type}),name="flyover_"+new Date().toLocaleString("sv-SE",{timeZone:"Asia/Taipei"}).slice(0,16).replace(/[-: ]/g,"")+"."+ext;V3D.rec=null;recUI();
+    try{const f=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});v3msg("v3Saved");return}}catch(e){if(e&&e.name==="AbortError")return}
+    download(blob,name);v3msg("v3Saved")};
+  V3D.rec.start(1000);recUI();if(!V3D.mode)startFly();
+}
+function stopRec(){try{V3D.rec&&V3D.rec.state!=="inactive"&&V3D.rec.stop()}catch(e){}}
+function recUI(){const b=$("v3Rec");b.textContent=t(V3D.rec?"v3RecStop":"v3Rec");b.setAttribute("aria-pressed",String(!!V3D.rec))}
+$("open3d").addEventListener("click",open3d);$("open3d2").addEventListener("click",open3d);
+$("v3Close").addEventListener("click",close3d);
+$("v3Fly").addEventListener("click",startFly);$("v3Orbit").addEventListener("click",startOrbit);$("v3Pause").addEventListener("click",v3stop);
+$("v3Rec").addEventListener("click",()=>{V3D.rec?stopRec():startRec()});
+$("v3Base").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!V3D.map||!V3D.map.getLayer)return;const sat=b.dataset.b==="sat";
+  V3D.map.setLayoutProperty("sat","visibility",sat?"visible":"none");V3D.map.setLayoutProperty("topo","visibility",sat?"none":"visible");
+  document.querySelectorAll("#v3Base button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+$("v3Exag").addEventListener("change",e=>{if(V3D.map&&V3D.map.setTerrain)V3D.map.setTerrain({source:"dem",exaggeration:Number(e.target.value)})});
+$("v3Speed").addEventListener("change",e=>{V3D.speed=Number(e.target.value)});
+window.addEventListener("resize",()=>{if(V3D.map&&!$("v3").hidden)V3D.map.resize()});
 
 /* ================= CWA official warnings ================= */
 const CWA="https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
@@ -1019,6 +1451,8 @@ $("offSave").addEventListener("click",async()=>{
   for(let z=8;z<=15;z++){const x1=tx(b.getWest(),z),x2=tx(b.getEast(),z),y1=ty(b.getNorth(),z),y2=ty(b.getSouth(),z);
     for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)urls.push(TILE+z+"/"+x+"/"+y+".png");}
   if(urls.length>2500){$("offStat").textContent=t("tooLarge",urls.length);return}
+  for(let z=8;z<=13;z++){const x1=tx(b.getWest(),z),x2=tx(b.getEast(),z),y1=ty(b.getNorth(),z),y2=ty(b.getSouth(),z);
+    for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)urls.push("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+z+"/"+x+"/"+y+".png");}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   const c=await caches.open("tmg-tiles");let done=0,fail=0,i=0;
   $("offSave").disabled=true;
@@ -1029,6 +1463,7 @@ $("offSave").addEventListener("click",async()=>{
   await Promise.all([1,2,3,4].map(worker));
   $("offSave").disabled=false;
   fail?offInfo("savedFail",fail):offInfo("saved");
+  if(b.getNorth()-b.getSouth()<=0.15&&b.getEast()-b.getWest()<=0.18)loadTrails(b.getSouth(),b.getWest(),b.getNorth(),b.getEast());
 });
 $("offDel").addEventListener("click",async()=>{try{await caches.delete("tmg-tiles")}catch(e){}offInfo("deleted")});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
@@ -1428,7 +1863,7 @@ const UTT=[]; // keep utterances referenced (iOS can drop them otherwise)
 function setSpk(b){if(spkBtn)spkBtn.setAttribute("aria-pressed","false");spkBtn=b;if(b)b.setAttribute("aria-pressed","true")}
 if("speechSynthesis" in window){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>speechSynthesis.getVoices())}
 // a speaker button beside each section heading
-const SPK_SECTIONS={hAlerts:["alerts"],hNow:["readings"],hFc:["fc"],hAir:["air","uvBox","acid"],hTrack:["trkStats"],hCwa:["cwaWarn","cwaEq"],hRisk:["risk"],hSky:["sky"]};
+const SPK_SECTIONS={hAlerts:["alerts"],hTrails:["guide"],hNow:["readings"],hFc:["fc"],hAir:["air","uvBox","acid"],hTrack:["trkStats"],hCwa:["cwaWarn","cwaEq"],hRisk:["risk"],hSky:["sky"]};
 for(const k in SPK_SECTIONS){
   const h=document.querySelector(`h2[data-i="${k}"]`);if(!h)continue;
   h.removeAttribute("data-i");h.classList.add("hs");h.innerHTML=`<span data-i="${k}"></span><button class="spkb" data-spk="${k}">${SPK_ICON}<span data-i="spk"></span></button>`;
@@ -1465,7 +1900,7 @@ function applyLang(){
   $("leadSel").innerHTML=[1,2,3,4].map(n=>`<option value="${n}"${String(n)===lead?" selected":""}>${esc(t("hours",n))}</option>`).join("");
   for(const id in msgs){const[k,a]=msgs[id];$(id).textContent=k?t(k,...a):""}
   if(!last)$("place").textContent=t("locating");
-  const wasAuto=autoOn;autoOn=false;drawPeaks();render();renderCwa();trackUI();showOff();markAlertsSpoken();autoOn=wasAuto;
+  const wasAuto=autoOn;autoOn=false;drawPeaks();render();renderCwa();trackUI();showOff();markAlertsSpoken();autoOn=wasAuto;trailsLang();if(V3D.map&&!$("v3").hidden){v3peaks();recUI()}
   if(window.speechSynthesis)speechSynthesis.cancel();spkMsg(null);$("skySpk").setAttribute("aria-label",t("spk"));
   if(sky.open){skyTop();skyInfo();skyList();skyDraw()}
 }
@@ -1478,6 +1913,7 @@ applyLang();
 offInfo("");
 fetchPeaks(false);
 loadCwa();
+restoreTrails();
 if(trk.rec){keepAwake(true);say("status","resumed")}
 startGPS();
 }
