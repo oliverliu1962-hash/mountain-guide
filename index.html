@@ -1192,14 +1192,17 @@ function drawPeaksNow(){
     .bindTooltip(esc(pname(p))+(p.h?" "+p.h+" m":"")).on("click",()=>goPeak(p)).addTo(layer);
   $("pcount").textContent=t("mtnCount",base.length);
 }
+function nearTown(p){const me=typeof here==="function"?here():null;if(!me)return "";const d=hav(me,[p.lat,p.lon])/1000;return t("away",d<10?d.toFixed(1):Math.round(d))}
 function listPeaks(){
   const q=$("q").value.trim().toLowerCase(),f=peakFilter(),base=ALL.filter(f),R=t("regions");
-  shown=q?base.filter(p=>[p.n,p.en,p.ja].some(x=>x&&x.toLowerCase().includes(q))).slice(0,500):base.slice(0,showAll?500:10);
+  // a typed name always searches every mountain, whatever the filter says
+  shown=q?ALL.filter(p=>[p.n,p.en,p.ja].some(x=>x&&x.toLowerCase().includes(q))).slice(0,500):base.slice(0,showAll?500:10);
   $("ptitle").textContent=q?t("results"):t("top10");
-  $("phint").textContent=q?t("phMatch",shown.length,base.length):showAll?t("phAll",Math.min(500,base.length)):t("phTop2",base.length);
+  $("phint").textContent=q?t("phMatch",shown.length,ALL.length):showAll?t("phAll",Math.min(500,base.length)):t("phTop2",base.length);
   $("pcount").textContent=t("mtnCount",base.length);
   $("peaks").innerHTML=shown.length?shown.map((p,i)=>{const sub=LANG==="ja"?(p.ja?p.n:""):LANG!=="zh"?p.en:"";
-    return `<button data-i="${i}"><span class="r">${i+1}</span><span class="n">${esc(LANG==="ja"?(p.ja||p.n):p.n)}${sub?`<small>${esc(sub)}</small>`:""}${p.r>0?`<small>${esc(R[p.r])}</small>`:""}</span><span class="h">${p.h?p.h+" m":"–"}</span></button>`}).join("")+
+    const city=p.r===0&&q?nearTown(p):"";
+    return `<button data-i="${i}"><span class="r">${i+1}</span><span class="n">${esc(LANG==="ja"?(p.ja||p.n):p.n)}${sub?`<small>${esc(sub)}</small>`:""}${p.r>0?`<small>${esc(R[p.r])}</small>`:""}${city?`<small>${esc(city)}</small>`:""}</span><span class="h">${p.h?p.h+" m":"–"}</span></button>`}).join("")+
     (!q&&!showAll&&base.length>10?`<button class="more" id="pmore">${esc(t("showMore",Math.min(500,base.length)))}</button>`:"")
     :`<p class="note" style="padding:12px">${esc(t("noMatch",q))}</p>`;
   if(typeof osmBox==="function")osmBox(q&&q===osmQ?"done":"btn");
