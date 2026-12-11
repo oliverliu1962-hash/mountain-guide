@@ -35,6 +35,17 @@ header h1{margin:0;font-size:20px;line-height:1.15}
 header small{display:block;color:#b9cfc1;font-size:13px}
 .hctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .seg{display:flex;border:1px solid #3d5a49;border-radius:10px;overflow:hidden}
+#brightBtn{display:inline-flex;align-items:center;gap:6px;background:#1f3a2b;color:#fff;border:1px solid #3d5a49;font-weight:600}
+#brightBtn[aria-pressed=true]{background:#ffd54a;color:#111;border-color:#ffd54a}
+/* outdoor bright mode: maximum contrast for sunlight */
+:root[data-bright]{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mut:#1f1f1f;--line:#6b6b6b}
+:root[data-bright] body{font-size:18px;font-weight:500}
+:root[data-bright] .c,:root[data-bright] .plist,:root[data-bright] .fc,:root[data-bright] .gbox{border-width:2px;border-color:#333}
+:root[data-bright] .c b,:root[data-bright] .note,:root[data-bright] .c i{color:#111;font-weight:600}
+:root[data-bright] .c .big{font-size:30px;font-weight:800}
+:root[data-bright] h2{font-size:21px;font-weight:800}
+:root[data-bright] .leaflet-tile-pane{filter:contrast(1.3) saturate(1.35) brightness(1.04)}
+:root[data-bright] header{background:#000}
 #langSel{background:#1f3a2b;color:#fff;border:1px solid #3d5a49;font-size:16px;min-width:9.5em}
 .seg button[aria-pressed=true]{background:#fff;color:var(--forest);font-weight:600}
 #locBtn{background:var(--acc);color:#111;border:0;font-weight:600}
@@ -54,6 +65,7 @@ header small{display:block;color:#b9cfc1;font-size:13px}
       <option value="zh">中文（台灣）</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option>
       <option value="es">Español</option><option value="de">Deutsch</option><option value="nl">Nederlands</option><option value="fr">Français</option><option value="it">Italiano</option><option value="pt">Português</option>
     </select>
+    <button id="brightBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg><span data-i="bright">Outdoor bright mode</span></button>
     <button id="locBtn" data-i="useLoc">Use my location</button>
   </div>
   <div class="vctl">
@@ -1150,6 +1162,18 @@ es:{onRoute:d=>`En tu ruta (${d} m)`,nearRoute:(d,b,dir)=>`La ruta está a ${d} 
 de:{onRoute:d=>`Auf deiner Route (${d} m)`,nearRoute:(d,b,dir)=>`Route ${d} m entfernt, Richtung ${b}° (${dir})`,offRoute:d=>`Du hast vielleicht deine Route verlassen: ${d} m entfernt. Bleib stehen und kehre zurück.`,backRoute:"Wieder auf deiner Route."},
 nl:{onRoute:d=>`Op je route (${d} m)`,nearRoute:(d,b,dir)=>`Route op ${d} m, richting ${b}° (${dir})`,offRoute:d=>`Je bent mogelijk van je route af: ${d} m. Stop en ga terug.`,backRoute:"Weer op je route."}};
 for(const L in RTT)Object.assign(T[L],RTT[L]);
+
+const BRT={en:{bright:"Outdoor bright mode",brightHint:"Bright mode on. Web apps can't change screen brightness – also turn the phone's own brightness up (swipe down for Control Center)."},
+zh:{bright:"戶外高亮模式",brightHint:"已開啟高亮模式。網頁 App 無法調整螢幕亮度——請同時把手機亮度調到最高（從右上角往下滑開啟控制中心）。"},
+ja:{bright:"屋外ハイコントラスト",brightHint:"高輝度モードをオンにしました。Web アプリは画面の明るさを変えられないため、端末の明るさも最大にしてください（右上から下にスワイプしてコントロールセンター）。"},
+ko:{bright:"야외 고휘도 모드",brightHint:"고휘도 모드를 켰습니다. 웹 앱은 화면 밝기를 바꿀 수 없으니 휴대폰 밝기도 최대로 올리세요(오른쪽 위에서 아래로 쓸어 제어 센터)."},
+es:{bright:"Modo exterior brillante",brightHint:"Modo brillante activado. Las apps web no pueden cambiar el brillo de la pantalla: sube también el brillo del móvil (desliza hacia abajo para el Centro de control)."},
+de:{bright:"Outdoor-Hellmodus",brightHint:"Hellmodus an. Web-Apps können die Bildschirmhelligkeit nicht ändern – stell auch die Helligkeit des Handys hoch (nach unten wischen für das Kontrollzentrum)."},
+nl:{bright:"Buiten-heldermodus",brightHint:"Heldere modus aan. Web-apps kunnen de schermhelderheid niet wijzigen – zet ook de helderheid van je telefoon hoger (veeg omlaag voor het bedieningspaneel)."},
+fr:{bright:"Mode plein soleil",brightHint:"Mode lumineux activé. Une appli web ne peut pas changer la luminosité de l'écran : augmentez aussi la luminosité du téléphone (balayez vers le bas pour le centre de contrôle)."},
+it:{bright:"Modalità luce solare",brightHint:"Modalità luminosa attiva. Le app web non possono cambiare la luminosità dello schermo: alza anche la luminosità del telefono (scorri in basso per il Centro di controllo)."},
+pt:{bright:"Modo exterior luminoso",brightHint:"Modo luminoso ativado. As apps web não podem mudar o brilho do ecrã: aumente também o brilho do telemóvel (deslize para baixo para a Central de controlo)."}};
+for(const L in BRT)Object.assign(T[L],BRT[L]);
 /* ================= Helpers ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2313,6 +2337,19 @@ function speakNewAlerts(force){
   if(autoOn&&fresh.length&&(force||!(last&&last.stale)))speak(fresh.join("\n"));
 }
 function markAlertsSpoken(){document.querySelectorAll("#alerts > div:not(.ok)").forEach(d=>spoken.add(d.textContent))}
+
+/* ---- outdoor bright mode ---- */
+let brightLock=null;
+async function setBright(on,announce){
+  document.documentElement.toggleAttribute("data-bright",on);$("brightBtn").setAttribute("aria-pressed",String(on));
+  document.querySelector('meta[name=theme-color]').setAttribute("content",on?"#000000":"#14281d");store.set("tmg_bright",on?"1":"0");
+  try{if(on&&!brightLock&&"wakeLock" in navigator){brightLock=await navigator.wakeLock.request("screen");brightLock.addEventListener("release",()=>{brightLock=null})}
+      else if(!on&&brightLock&&!(typeof trk!=="undefined"&&trk.rec)){await brightLock.release();brightLock=null}}catch(e){}
+  if(announce)say("status",on?"brightHint":"");
+}
+$("brightBtn").addEventListener("click",()=>setBright(!document.documentElement.hasAttribute("data-bright"),true));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&document.documentElement.hasAttribute("data-bright"))setBright(true,false)});
+if(store.get("tmg_bright")==="1")setBright(true,false);
 /* ================= Language ================= */
 function applyLang(){
   document.documentElement.lang={zh:"zh-Hant",en:"en",ja:"ja",es:"es",de:"de",nl:"nl",fr:"fr",it:"it",pt:"pt-PT",ko:"ko"}[LANG];
